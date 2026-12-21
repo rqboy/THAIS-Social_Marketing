@@ -423,25 +423,38 @@ async function newWeek(){
 function slotById(id){ return week.slots.find(s=>s.id===id); }
 
 // ================================================================ actifs
-function assetName(f){ return f.replace(/\.[a-z0-9]+$/i,'').replace(/[-_]+/g,' ').trim(); }
+const PHOTO_CLUSTERS = ['education','recrutement'];   // vraies photos d'ambiance (bâtiments jamais nommés)
+let REFS = [];
+function assetMeta(f){ return ASSETS.find(x=>x.file===f); }
+function assetName(f){ const a = assetMeta(f); return a ? (a.ref_nom || a.sujet || '') : ''; }
+function refOf(f){ const a = assetMeta(f); return a && a.ref_id ? REFS.find(r=>r.id===a.ref_id) : null; }
+function rnd(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
 function pickAsset(slot){
+  const kind = slot.cluster==='actifs' ? 'reference' : 'ambiance';
+  const pool0 = ASSETS.filter(a=>a.type===kind);
+  if(!pool0.length) return '';
   const usedRecently = new Set(recentHistory(60).map(h=>h.asset).filter(Boolean));
-  const usedThisWeek = new Set(week.slots.filter(s=>s.id!==slot.id).map(s=>s.assetFile).filter(Boolean));
-  const tiers = [
-    ASSETS.filter(a=>a.size>=MIN_ASSET_BYTES && !usedRecently.has(a.file) && !usedThisWeek.has(a.file)),
-    ASSETS.filter(a=>a.size>=MIN_ASSET_BYTES && !usedThisWeek.has(a.file)),
-    ASSETS
-  ];
-  const pool = tiers.find(t=>t.length) || [];
-  return pool.length ? pool[Math.floor(Math.random()*pool.length)].file : '';
+  const usedThisWeek = week.slots.filter(s=>s.id!==slot.id).map(s=>s.assetFile).filter(Boolean);
+  if(kind==='reference'){
+    // varier les sites : d'abord une référence absente de la semaine et des 60 derniers jours
+    const refsWeek = new Set(usedThisWeek.map(f=>assetMeta(f)?.ref_id));
+    const refsRecent = new Set([...usedRecently].map(f=>assetMeta(f)?.ref_id));
+    const ids = [...new Set(pool0.map(a=>a.ref_id))];
+    const rid = rnd([ids.filter(i=>!refsWeek.has(i)&&!refsRecent.has(i)), ids.filter(i=>!refsWeek.has(i)), ids].find(t=>t.length));
+    const photos = pool0.filter(a=>a.ref_id===rid);
+    const fresh = photos.filter(a=>!usedRecently.has(a.file));
+    return rnd(fresh.length ? fresh : photos).file;
+  }
+  return rnd([pool0.filter(a=>!usedRecently.has(a.file)&&!usedThisWeek.includes(a.file)), pool0.filter(a=>!usedThisWeek.includes(a.file)), pool0].find(t=>t.length)).file;
 }
-function assetUrl(f){ const a = ASSETS.find(x=>x.file===f); return a ? a.url : ''; }
+function assetUrl(f){ const a = assetMeta(f); return a ? a.url : ''; }
 
 // ================================================================ prompts
 function systemPrompt(){
   let s = `Tu es le rédacteur LinkedIn de THAÏS, groupe marocain de Facility & Property Management (B2B, Casablanca ; Maroc et Afrique francophone). Ton : professionnel, concret, fier sans emphase. Tu réponds UNIQUEMENT en JSON valide, sans texte autour.\n\n${BRAND_VOICE_EXAMPLES}`;
   if(SOURCES.patterns) s += `\n\nPatterns éditoriaux à appliquer :\n${SOURCES.patterns}`;
   if(SOURCES.antipatterns) s += `\n\nÀ éviter absolument :\n${SOURCES.antipatterns}`;
+  if(REFS.length) s += `\n\nRÈGLE ABSOLUE : ne présente jamais un site, un bâtiment ou un client comme géré par THAÏS s'il ne figure pas dans cette liste officielle de références : ${REFS.map(r=>r.nom).join(' ; ')}.`;
   return s;
 }
 function contextBlock(slot){
@@ -449,7 +462,11 @@ function contextBlock(slot){
   const recent = recentHistory(90).filter(h=>h.cluster===slot.cluster).slice(-25).map(h=>`- ${h.titre}${h.angle?` (${h.angle})`:''}`).join('\n');
   const others = week.slots.filter(s=>s.id!==slot.id && s.angle).map(s=>`- ${s.angle.angle}`).join('\n');
   let t = `Thématique : ${c.label}\nConsigne : ${c.voice}\nDate du jour : ${new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}`;
-  if(slot.cluster==='actifs') t += `\nSite imposé (photo disponible) : ${assetName(slot.assetFile)}`;
+  if(slot.cluster==='actifs'){
+    const r = refOf(slot.assetFile);
+    if(r) t += `\nSite imposé : ${r.nom}${r.client && r.client!==r.nom ? ` (client : ${r.client})` : ''}.\nFiche officielle THAÏS de ce site. N'écris AUCUN fait qui n'y figure pas (pas de surface, de chiffre, de date ni de prestation inventés) :\n${['usage','localisation','etages','metiers','mission','duree','demarrage'].filter(k=>r[k] && String(r[k]).trim()).map(k=>`- ${k} : ${Array.isArray(r[k]) ? r[k].join(', ') : r[k]}`).join('\n')}`;
+  }
+  if(PHOTO_CLUSTERS.includes(slot.cluster) && slot.assetFile) t += `\nLe visuel sera une photo réelle d'immeuble (${assetName(slot.assetFile)}) utilisée comme illustration : ne nomme jamais ce bâtiment et ne l'attribue pas à THAÏS.`;
   if(slot.cluster==='actualites' && upcomingEvents(45).length) t += `\nTemps forts vérifiés des 6 prochaines semaines (calendrier éditorial THAÏS) — choisis parmi eux en variant les catégories :\n${upcomingEvents(45).map(e=>`- ${e.date} : ${e.evenement}${e.categorie?` [${e.categorie}]`:''} (angle : ${e.angle}; source : ${e.source})`).join('\n')}`;
   if(slot.cluster==='actualites'){
     const lastNews = HISTORY.filter(h=>h.cluster==='actualites').slice(-4).map(h=>`${h.titre} ${h.angle||''}`).join(' ');
@@ -473,9 +490,9 @@ function proposeAngles(id){
   return run(id, async ()=>{
     await READY;
     const s = slotById(id);
-    if(s.cluster==='actifs'){
+    if(s.cluster==='actifs' || PHOTO_CLUSTERS.includes(s.cluster)){
       if(!ASSETS.length) await loadAssets();
-      if(!ASSETS.length) throw new Error("Banque d'images inaccessible : " + (ASSETS_ERR || 'aucune photo trouvée dans le dossier'));
+      if(s.cluster==='actifs' && !ASSETS.length) throw new Error("Banque d'images inaccessible : " + (ASSETS_ERR || 'aucune photo trouvée'));
       s.assetFile = pickAsset(s);
     }
     const j = await claude(systemPrompt(), `${contextBlock(s)}
@@ -496,7 +513,7 @@ function chooseAngle(id, idx){
   });
 }
 async function writeContent(s){
-  const imgField = s.cluster==='actifs' ? '' : `, "imagen_prompt":"prompt en anglais pour générer la photo : scène réelle et précise au Maroc (ville, architecture, matériaux, lumière), cadrage photographique explicite, no people, no text, no logos${SOURCES.visualPatterns ? ' ; applique ces règles visuelles : '+SOURCES.visualPatterns.replace(/\n/g,' ').replace(/"/g,"'") : ''}"`;
+  const imgField = s.assetFile ? '' : `, "imagen_prompt":"prompt en anglais pour générer la photo : scène réelle et précise au Maroc (ville, architecture, matériaux, lumière), cadrage photographique explicite, no people, no text, no logos${SOURCES.visualPatterns ? ' ; applique ces règles visuelles : '+SOURCES.visualPatterns.replace(/\n/g,' ').replace(/"/g,"'") : ''}"`;
   const j = await claude(systemPrompt(), `${contextBlock(s)}
 
 Angle retenu : ${s.angle.angle}${s.angle.faits ? `\nFaits vérifiés à utiliser (n'en invente aucun autre) : ${s.angle.faits}` : ''}
@@ -507,7 +524,7 @@ Rédige le post. Réponds :
   if(j.imagen_prompt) s.imagenPrompt = j.imagen_prompt;
 }
 async function makeVisual(s){
-  if(s.cluster==='actifs') return;
+  if(s.assetFile) return;
   if(!s.imagenPrompt) throw new Error('Pas de description de photo à générer');
   s.photo = await imagen(s.imagenPrompt);
 }
@@ -515,10 +532,13 @@ function adjustVisual(id){
   const instr = document.getElementById('adjV').value.trim(); if(!instr) return;
   return run(id, async ()=>{
     const s = slotById(id);
-    if(s.cluster==='actifs'){
+    if(s.assetFile && !/mise en page|composition|gabarit|cadrage du texte/i.test(instr)){
+      const kind = assetMeta(s.assetFile)?.type || (s.cluster==='actifs' ? 'reference' : 'ambiance');
+      const list = ASSETS.filter(a=>a.type===kind);
       const j = await claude('Tu choisis une photo dans une banque. Réponds UNIQUEMENT en JSON : {"file":"nom de fichier EXACT de la liste"}',
-        `Photos : ${ASSETS.map(a=>a.file).join(' | ')}\nPhoto actuelle : ${s.assetFile}\nDemande : ${instr}`);
-      if(!ASSETS.some(a=>a.file===j.file)) throw new Error(`Aucune photo de la banque ne correspond à « ${j.file} »`);
+        `Photos (fichier — sujet — orientation) :\n${list.map(a=>`${a.file} — ${a.ref_nom||a.sujet} — ${a.orientation}`).join('\n')}\nPhoto actuelle : ${s.assetFile}\nDemande : ${instr}`);
+      if(!list.some(a=>a.file===j.file)) throw new Error(`Aucune photo de la banque ne correspond à « ${j.file} »`);
+      if(kind==='reference' && assetMeta(j.file).ref_id !== assetMeta(s.assetFile).ref_id) throw new Error(`Cette photo montre un autre site (${assetMeta(j.file).ref_nom}) que celui du texte : régénère le post pour changer de site.`);
       s.assetFile = j.file;
     } else if(/mise en page|composition|gabarit|cadrage du texte/i.test(instr)) {
       s.template = TEMPLATE_ORDER[(TEMPLATE_ORDER.indexOf(s.template)+1) % TEMPLATE_ORDER.length];
@@ -549,7 +569,7 @@ function validate(id){
 }
 
 // ================================================================ visuels
-function slotHref(s){ return s.cluster==='actifs' ? assetUrl(s.assetFile) : s.photo; }
+function slotHref(s){ return s.assetFile ? assetUrl(s.assetFile) : s.photo; }
 function svgFor(s, href){ return TEMPLATE_FN[s.template]({ ...s, content:s.content }, s.id.replace(/\W/g,''), href ?? slotHref(s)); }
 
 let FONT_CSS = null;
@@ -614,7 +634,7 @@ function render(){
     else body = `<div class="row"><button class="btn" onclick="proposeAngles('${s.id}')">Proposer 3 angles</button></div>`;
   } else {
     const href = slotHref(s);
-    const needPhoto = s.cluster!=='actifs' && !s.photo;
+    const needPhoto = !s.assetFile && !s.photo;
     body = `<div class="studio">
       <div class="visual">
         <div class="frame">${svgFor(s)}</div>
@@ -647,7 +667,8 @@ let READY = (async ()=>{
   load(); render();
   const st = [];
   await document.fonts.ready;
-  const [a,h] = await Promise.allSettled([api('/api/assets'), api('/api/history'), loadSources(), loadCalendar()]);
+  const [a,h,,,rf] = await Promise.allSettled([api('/api/assets'), api('/api/history'), loadSources(), loadCalendar(), api('/api/references')]);
+  if(rf.status==='fulfilled') REFS = rf.value.references || [];
   if(a.status==='fulfilled') ASSETS = a.value; else { ASSETS_ERR = a.reason.message; st.push("banque d'images inaccessible"); }
   if(h.status==='fulfilled') HISTORY = h.value; else st.push('historique inaccessible');
   try{ const hh = await api('/health'); if(!hh.github_token) st.push('GITHUB_TOKEN absent : validation impossible'); }catch(e){}
@@ -655,7 +676,7 @@ let READY = (async ()=>{
     : `${ASSETS.length} photos, ${HISTORY.length} posts publiés, ${SOURCES.loaded ? 'sources chargées' : 'sources.md absent'}`;
   render();
 })();
-async function loadAssets(){ try{ ASSETS = await api('/api/assets'); ASSETS_ERR=''; }catch(e){ ASSETS_ERR = e.message; } }
+async function loadAssets(){ try{ ASSETS = await api('/api/assets'); ASSETS_ERR=''; if(!REFS.length) REFS = (await api('/api/references')).references || []; }catch(e){ ASSETS_ERR = e.message; } }
 </script>
 </body>
 </html>

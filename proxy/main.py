@@ -76,28 +76,32 @@ def _raw_url(path: str) -> str:
     return f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/" + "/".join(quote(p) for p in path.split("/"))
 
 
+async def _references():
+    async with httpx.AsyncClient(timeout=30) as c:
+        r = await c.get(_raw_url("data/references.json"))
+    if r.status_code != 200:
+        raise HTTPException(r.status_code, f"Lecture de data/references.json impossible ({r.status_code})")
+    return r.json()
+
+
+@app.get("/api/references")
+async def get_references():
+    """Références THAÏS (seuls sites nommables) et réserve de photos d'ambiance."""
+    return await _references()
+
+
 @app.get("/api/assets")
 async def list_assets():
-    url = f"https://api.github.com/repos/{REPO}/contents/{quote(ASSET_FOLDER)}?ref={BRANCH}"
-    exts = (".jpg", ".jpeg", ".png", ".webp")
-    async with httpx.AsyncClient(timeout=30) as c:
-        r = await c.get(url, headers=_gh_headers())
-        if r.status_code == 200:
-            files = [f for f in r.json() if f.get("type") == "file" and f["name"].lower().endswith(exts)]
-            return [{"file": f["name"], "size": f.get("size", 0), "url": _raw_url(f"{ASSET_FOLDER}/{f['name']}")} for f in files]
-        # Secours sans token : index public de jsDelivr (pas de limite par IP partagée)
-        j = await c.get(f"https://data.jsdelivr.com/v1/packages/gh/{REPO}@{BRANCH}?structure=flat")
-        if j.status_code == 200:
-            prefix = f"/{ASSET_FOLDER}/"
-            out = []
-            for f in j.json().get("files", []):
-                name = f.get("name", "")
-                if name.startswith(prefix) and "/" not in name[len(prefix):] and name.lower().endswith(exts):
-                    fn = name[len(prefix):]
-                    out.append({"file": fn, "size": f.get("size", 0), "url": _raw_url(f"{ASSET_FOLDER}/{fn}")})
-            if out:
-                return out
-    raise HTTPException(r.status_code, f"Lecture de la banque d'images impossible : {r.text[:200]}")
+    """Photos HD utilisables : celles rattachées à une référence, puis celles d'ambiance (jamais attribuées à un site)."""
+    d = await _references()
+    out = []
+    for ref in d.get("references", []):
+        for ph in ref.get("photos", []):
+            out.append({**ph, "url": _raw_url(f"photos/hd/{ph['file']}"), "type": "reference",
+                        "ref_id": ref["id"], "ref_nom": ref["nom"]})
+    for ph in d.get("ambiance", []):
+        out.append({**ph, "url": _raw_url(f"photos/hd/{ph['file']}"), "type": "ambiance"})
+    return out
 
 
 @app.get("/api/text/{name}")
