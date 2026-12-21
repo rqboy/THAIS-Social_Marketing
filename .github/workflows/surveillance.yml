@@ -1,0 +1,91 @@
+name: Surveillance du Studio
+
+on:
+  schedule:
+    - cron: "17 * * * *"   # toutes les heures
+  push:
+    branches: [main]
+    paths: ["proxy/**", "scripts/**", ".github/workflows/surveillance.yml"]
+  workflow_dispatch:        # bouton « Run workflow » pour lancer à la main
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: surveillance
+  cancel-in-progress: false
+
+jobs:
+  code:
+    name: Code valide
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: pip install -q -r proxy/requirements.txt
+      - id: check
+        run: |
+          set -o pipefail
+          python scripts/check_code.py 2>&1 | tee rapport.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-code
+          path: rapport.txt
+
+  site:
+    name: Site en ligne
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: |
+          set -o pipefail
+          python3 scripts/check_site.py 2>&1 | tee rapport.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-site
+          path: rapport.txt
+
+  alerte:
+    name: Alerte
+    needs: [code, site]
+    if: always()
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITRE: "🔴 Studio LinkedIn : problème détecté"
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+      - name: Ouvrir, mettre à jour ou fermer l'alerte
+        run: |
+          gh label create surveillance --color B60205 --description "Alertes automatiques" 2>/dev/null || true
+          OPEN=$(gh issue list --label surveillance --state open --json number --jq '.[0].number')
+          RUN="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          if [ "${{ needs.code.result }}" = "success" ] && [ "${{ needs.site.result }}" = "success" ]; then
+            if [ -n "$OPEN" ]; then
+              gh issue close "$OPEN" --comment "✅ Rétabli : tous les contrôles passent ($RUN)."
+            fi
+            exit 0
+          fi
+          {
+            echo "Détails de l'exécution : $RUN"
+            echo
+            for f in rapport-code/rapport.txt rapport-site/rapport.txt; do
+              [ -f "$f" ] && { echo '```'; cat "$f"; echo '```'; echo; }
+            done
+          } > corps.md
+          if [ -n "$OPEN" ]; then
+            echo "Alerte #$OPEN déjà ouverte : pas de nouvel email tant que le problème persiste."
+          else
+            gh issue create --title "$TITRE" --label surveillance --body-file corps.md
+          fi

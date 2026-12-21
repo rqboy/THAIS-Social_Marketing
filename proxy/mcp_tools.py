@@ -21,7 +21,7 @@ async def _request(
     timeout: float = 120.0,
 ) -> Any:
     async with httpx.AsyncClient(timeout=timeout) as client:
-        response = await client.request(f"{THAIS_BASE_URL}{path}", json=json)
+        response = await client.request(method, f"{THAIS_BASE_URL}{path}", json=json)
         response.raise_for_status()
         return response.json()
 

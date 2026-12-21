@@ -33,6 +33,11 @@ ASSET_FOLDER = os.environ.get("ASSET_FOLDER", "Nouveau dossier")
 HISTORY_PATH = "data/historique.json"  # hors du dossier proxy/ : n'entraîne pas de redéploiement
 STATIC = Path(__file__).parent / "static"
 
+# Serveur MCP exposé sur /mcp (le session manager n'existe qu'après création de l'app streamable)
+mcp.settings.streamable_http_path = "/"
+MCP_APP = mcp.streamable_http_app()
+
+
 @asynccontextmanager
 async def app_lifespan(_app):
     async with mcp.session_manager.run():
@@ -43,6 +48,7 @@ app = FastAPI(
     title="THAÏS Studio LinkedIn",
     lifespan=app_lifespan,
 )
+app.mount("/mcp", MCP_APP)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["*"])
 
 
