@@ -317,7 +317,7 @@ Constantes de style à reproduire : accroche courte avec 1 emoji en ouverture, p
 
 // ================================================================ état
 const STORE = 'thais_studio_v1';
-let ASSETS = [], ASSETS_ERR = '', HISTORY = [], SOURCES = {patterns:'', antipatterns:'', newsDomains:[], fmDomains:[], loaded:false};
+let ASSETS = [], ASSETS_ERR = '', HISTORY = [], SOURCES = {patterns:'', visualPatterns:'', antipatterns:'', newsDomains:[], fmDomains:[], loaded:false}, CALENDAR = [];
 let week = null, selected = 0, busy = {}, errors = {};
 
 function save(){
@@ -357,7 +357,7 @@ function mdSection(md, title){
   const re = new RegExp('^##\\s+[^\\n]*'+title+'[^\\n]*\\n([\\s\\S]*?)(?=^##\\s|$(?![\\s\\S]))','mi');
   const m = md.match(re); return m ? m[1] : '';
 }
-function bulletLines(sec){ return sec.split('\n').map(l=>l.trim()).filter(l=>/^[-*]\s+/.test(l) && !/^[-*]\s+\*\(vide/.test(l)).join('\n'); }
+function bulletLines(sec){ return sec.split('\n').map(l=>l.trim()).filter(l=>/^[-*]\s+/.test(l) && !/^[-*]\s+\*\(vide/.test(l)).map(l=>l.replace(/\s*\(veille \d{4}-\d{2}-\d{2}\)\s*$/,'')).join('\n'); }
 function domainsFrom(sec){
   const out=[]; (sec.match(/https?:\/\/[^\s|)]+/g)||[]).forEach(u=>{ try{ out.push(new URL(u).hostname.replace(/^www\./,'')); }catch(e){} });
   return [...new Set(out)];
@@ -367,9 +367,25 @@ async function loadSources(){
     const r = await api('/api/text/sources.md');
     if(!r.found) return;
     const md = r.content;
-    SOURCES = { patterns: bulletLines(mdSection(md,'PATTERNS')), antipatterns: bulletLines(mdSection(md,'ANTI-PATTERNS')),
+    SOURCES = { patterns: bulletLines(mdSection(md,'PATTERNS \\(')), visualPatterns: bulletLines(mdSection(md,'PATTERNS VISUELS')), antipatterns: bulletLines(mdSection(md,'ANTI-PATTERNS')),
                 newsDomains: domainsFrom(mdSection(md,'Actualité marocaine')), fmDomains: domainsFrom(mdSection(md,'Associations')), loaded:true };
   }catch(e){}
+}
+
+async function loadCalendar(){
+  try{
+    const r = await api('/api/text/calendrier.md');
+    if(!r.found) return;
+    const today = new Date().toISOString().slice(0,10);
+    CALENDAR = r.content.split('\n').filter(l=>/^\|\s*\d{4}-\d{2}-\d{2}/.test(l)).map(l=>{
+      const c = l.split('|').map(x=>x.trim().replace(/\[manuel\]/g,'').trim());
+      return {date:c[1], evenement:c[2], angle:c[3], source:c[4]};
+    }).filter(e=>e.date>=today);
+  }catch(e){}
+}
+function upcomingEvents(days){
+  const lim = new Date(Date.now()+days*86400000).toISOString().slice(0,10);
+  return CALENDAR.filter(e=>e.date<=lim);
 }
 
 // ================================================================ semaine
@@ -434,6 +450,7 @@ function contextBlock(slot){
   const others = week.slots.filter(s=>s.id!==slot.id && s.angle).map(s=>`- ${s.angle.angle}`).join('\n');
   let t = `Thématique : ${c.label}\nConsigne : ${c.voice}\nDate du jour : ${new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}`;
   if(slot.cluster==='actifs') t += `\nSite imposé (photo disponible) : ${assetName(slot.assetFile)}`;
+  if(slot.cluster==='actualites' && upcomingEvents(28).length) t += `\nTemps forts vérifiés des 4 prochaines semaines (calendrier éditorial THAÏS) — privilégie-les :\n${upcomingEvents(28).map(e=>`- ${e.date} : ${e.evenement} (angle : ${e.angle}; source : ${e.source})`).join('\n')}`;
   if(slot.cluster==='actualites') t += `\nUtilise la recherche web pour trouver UNE actualité marocaine fédératrice récente ou imminente, avec les faits exacts (date, adversaire, lieu).${SOURCES.newsDomains.length?` Sources à privilégier : ${SOURCES.newsDomains.join(', ')}.`:''}`;
   if(slot.cluster==='education' && SOURCES.fmDomains.length) t += `\nPour tout chiffre, vérifie-le par la recherche web, de préférence sur : ${SOURCES.fmDomains.join(', ')}.`;
   if(recent) t += `\n\nDéjà publié sur cette thématique (ne pas refaire) :\n${recent}`;
@@ -475,7 +492,7 @@ function chooseAngle(id, idx){
   });
 }
 async function writeContent(s){
-  const imgField = s.cluster==='actifs' ? '' : `, "imagen_prompt":"prompt en anglais pour générer la photo : scène réelle et précise au Maroc (ville, architecture, matériaux, lumière), cadrage photographique explicite, no people, no text, no logos"`;
+  const imgField = s.cluster==='actifs' ? '' : `, "imagen_prompt":"prompt en anglais pour générer la photo : scène réelle et précise au Maroc (ville, architecture, matériaux, lumière), cadrage photographique explicite, no people, no text, no logos${SOURCES.visualPatterns ? ' ; applique ces règles visuelles : '+SOURCES.visualPatterns.replace(/\n/g,' ').replace(/"/g,"'") : ''}"`;
   const j = await claude(systemPrompt(), `${contextBlock(s)}
 
 Angle retenu : ${s.angle.angle}${s.angle.faits ? `\nFaits vérifiés à utiliser (n'en invente aucun autre) : ${s.angle.faits}` : ''}
@@ -626,7 +643,7 @@ let READY = (async ()=>{
   load(); render();
   const st = [];
   await document.fonts.ready;
-  const [a,h] = await Promise.allSettled([api('/api/assets'), api('/api/history'), loadSources()]);
+  const [a,h] = await Promise.allSettled([api('/api/assets'), api('/api/history'), loadSources(), loadCalendar()]);
   if(a.status==='fulfilled') ASSETS = a.value; else { ASSETS_ERR = a.reason.message; st.push("banque d'images inaccessible"); }
   if(h.status==='fulfilled') HISTORY = h.value; else st.push('historique inaccessible');
   try{ const hh = await api('/health'); if(!hh.github_token) st.push('GITHUB_TOKEN absent : validation impossible'); }catch(e){}

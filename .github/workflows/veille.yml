@@ -1,0 +1,71 @@
+name: Veille hebdomadaire
+
+on:
+  schedule:
+    - cron: "23 6 * * 1"   # chaque lundi vers 6h20 (heure du Maroc)
+  workflow_dispatch:        # bouton « Run workflow » pour lancer à la main
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: veille
+  cancel-in-progress: false
+
+jobs:
+  veille:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Vérifier la clé Claude
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::Secret ANTHROPIC_API_KEY absent : Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Lancer la veille
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python scripts/veille.py
+
+      - name: Enregistrer dans le repo
+        run: |
+          git config user.name "Agent THAÏS (veille)"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add sources.md calendrier.md data/veille
+          if git diff --cached --quiet; then
+            echo "Rien de nouveau à enregistrer."
+          else
+            git commit -m "veille du $(date +%Y-%m-%d) : patterns, calendrier, sources"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+
+      - name: Envoyer le compte rendu (email via GitHub)
+        run: |
+          gh label create veille --color 9B1B5A --description "Comptes rendus de veille" 2>/dev/null || true
+          for n in $(gh issue list --label veille --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "Remplacé par la veille du $(date +%d/%m/%Y)."
+          done
+          gh issue create --label veille --title "📰 Veille du $(date +%d/%m/%Y)" --body-file veille_resume.md
+
+      - name: Signaler un échec
+        if: failure()
+        run: |
+          gh label create surveillance --color B60205 --description "Alertes automatiques" 2>/dev/null || true
+          gh issue create --label surveillance --title "🔴 La veille du $(date +%d/%m/%Y) a échoué" \
+            --body "Détails : ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
