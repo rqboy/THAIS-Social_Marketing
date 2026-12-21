@@ -812,12 +812,28 @@ let READY = (async ()=>{
   if(rf.status==='fulfilled') REFS = rf.value.references || [];
   if(a.status==='fulfilled') ASSETS = a.value; else { ASSETS_ERR = a.reason.message; st.push("banque d'images inaccessible"); }
   if(h.status==='fulfilled') HISTORY = h.value; else st.push('historique inaccessible');
+  repairAssets();
   try{ const hh = await api('/health'); if(!hh.github_token) st.push('GITHUB_TOKEN absent : validation impossible'); }catch(e){}
   document.getElementById('status').textContent = st.length ? st.join(', ')
     : `${ASSETS.length} photos, ${HISTORY.length} posts publiés, ${SOURCES.loaded ? 'sources chargées' : 'sources.md absent'}`;
   render();
 })();
-async function loadAssets(){ try{ ASSETS = await api('/api/assets'); ASSETS_ERR=''; if(!REFS.length) REFS = (await api('/api/references')).references || []; }catch(e){ ASSETS_ERR = e.message; } }
+async function loadAssets(){ try{ ASSETS = await api('/api/assets'); ASSETS_ERR=''; if(!REFS.length) REFS = (await api('/api/references')).references || []; repairAssets(); }catch(e){ ASSETS_ERR = e.message; } }
+// Posts préparés avant le changement de banque photo : leur ancienne photo n'existe plus
+function repairAssets(){
+  if(!week || !ASSETS.length) return;
+  let changed = false;
+  for(const s of week.slots){
+    if(!s.assetFile || assetMeta(s.assetFile)) continue;
+    changed = true;
+    if(s.cluster==='actifs'){
+      const txt = JSON.stringify(s.content||{}).toLowerCase();
+      const ref = REFS.find(r=>r.photos?.length && txt.includes(String(r.nom).toLowerCase()));
+      s.assetFile = ref ? rnd(ref.photos.map(p=>p.file)) : '';
+    } else s.assetFile = pickAsset(s);
+  }
+  if(changed){ save(); render(); }
+}
 </script>
 </body>
 </html>

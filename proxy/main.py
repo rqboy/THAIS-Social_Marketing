@@ -22,7 +22,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 
 from mcp_tools import mcp
 from pydantic import BaseModel
@@ -84,6 +84,25 @@ async def _references():
     return r.json()
 
 
+_PHOTO_CACHE: dict = {}
+
+
+@app.get("/photos/{name}")
+async def photo(name: str):
+    """Photos HD servies depuis le même domaine que le Studio (évite les blocages réseau vers GitHub)."""
+    if "/" in name or not name.lower().endswith((".jpg", ".jpeg", ".png")):
+        raise HTTPException(404, "Photo inconnue")
+    data = _PHOTO_CACHE.get(name)
+    if data is None:
+        async with httpx.AsyncClient(timeout=30, follow_redirects=True) as c:
+            r = await c.get(_raw_url(f"photos/hd/{name}"))
+        if r.status_code != 200:
+            raise HTTPException(404, "Photo introuvable")
+        data = _PHOTO_CACHE[name] = r.content
+    return Response(data, media_type="image/png" if name.lower().endswith(".png") else "image/jpeg",
+                    headers={"Cache-Control": "public, max-age=604800"})
+
+
 @app.get("/api/references")
 async def get_references():
     """Références THAÏS (seuls sites nommables) et réserve de photos d'ambiance."""
@@ -97,10 +116,10 @@ async def list_assets():
     out = []
     for ref in d.get("references", []):
         for ph in ref.get("photos", []):
-            out.append({**ph, "url": _raw_url(f"photos/hd/{ph['file']}"), "type": "reference",
+            out.append({**ph, "url": f"/photos/{ph['file']}", "type": "reference",
                         "ref_id": ref["id"], "ref_nom": ref["nom"]})
     for ph in d.get("ambiance", []):
-        out.append({**ph, "url": _raw_url(f"photos/hd/{ph['file']}"), "type": "ambiance"})
+        out.append({**ph, "url": f"/photos/{ph['file']}", "type": "ambiance"})
     return out
 
 
