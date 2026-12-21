@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>THAÏS — Studio LinkedIn</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
   :root{
     --crimson:#9B1B5A; --crimson-deep:#6E1240; --ink:#2A0E1C; --muted:#6B5A63;
@@ -120,10 +120,11 @@ const CLUSTERS = {
 };
 const TARGET_MIX = { actifs:.3, education:.3, actualites:.2, recrutement:.2 };
 const MIN_ASSET_BYTES = 25000;
-const TEMPLATE_ORDER = ['bleed','split','topcard','ribbon'];
+const TEMPLATE_ORDER = ['affiche','cadre','chiffre','diagonale'];
+const TEMPLATE_BY_CLUSTER = { actifs:['affiche','cadre'], education:['chiffre','cadre'], actualites:['diagonale','affiche'], recrutement:['diagonale','affiche'] };
 function pickTemplateFor(cluster){
-  if(cluster==='actifs') return Math.random()<0.7 ? 'split' : 'topcard';
-  return TEMPLATE_ORDER[Math.floor(Math.random()*TEMPLATE_ORDER.length)];
+  const l = TEMPLATE_BY_CLUSTER[cluster] || TEMPLATE_ORDER;
+  return l[Math.floor(Math.random()*l.length)];
 }
 function esc(s){ return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
@@ -303,7 +304,136 @@ function tplRibbon(p,i,href){
   </svg>`;
 }
 
-const TEMPLATE_FN = { bleed:tplBleed, split:tplSplit, topcard:tplTopcard, ribbon:tplRibbon };
+// ===== Gabarits V2 (format LinkedIn 4:5, 1080×1350) =====
+// Dépend des aides du Studio : fitTextBlock, textBlockSvg, logoTag, esc, LOGO_*.
+const V2 = { W: 1080, H: 1350, CRIMSON: '#9B1B5A', DEEP: '#5E0F37', INK: '#1C0B14', PAPER: '#F5F1EE' };
+
+function v2Photo(id, href, x, y, w, h, extra = '') {
+  if (!href) return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${V2.DEEP}"/>`;
+  return `<image x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice" href="${href}" ${extra}/>`;
+}
+// Triangle signature, repris du « A » du logo THAÏS
+function v2Tri(cx, baseY, size, fill, opacity = 1) {
+  const h = size * 0.86;
+  return `<polygon points="${cx - size / 2},${baseY} ${cx + size / 2},${baseY} ${cx},${baseY - h}" fill="${fill}" fill-opacity="${opacity}"/>`;
+}
+function v2Pill(x, y, text, bg, fg, size = 24) {
+  const t = String(text || '').toUpperCase();
+  if (!t) return '';
+  const w = measureTextWidth(t, size, 700) + t.length * 2.5 + 44;
+  return `<rect x="${x}" y="${y}" width="${w}" height="${size + 26}" rx="${(size + 26) / 2}" fill="${bg}"/>
+  <text x="${x + 22}" y="${y + size + 6}" font-family="Montserrat, sans-serif" font-size="${size}" font-weight="700" letter-spacing="2.5" fill="${fg}">${esc(t)}</text>`;
+}
+const v2svg = (inner, defs = '') => `<svg viewBox="0 0 ${V2.W} ${V2.H}" width="${V2.W}" height="${V2.H}" xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs>${inner}</svg>`;
+
+// 1. AFFICHE — photo plein cadre, titre géant en bas sur dégradé encre
+function tplAffiche(p, i, href) {
+  const x = 80, maxWidth = V2.W - 160;
+  const title = fitTextBlock(p.content.titre, { maxWidth, startSize: 104, minSize: 56, maxLines: 3, weight: 800 });
+  const sub = fitTextBlock(p.content.sub, { maxWidth: maxWidth - 40, startSize: 34, minSize: 24, maxLines: 2, weight: 500 });
+  const tLH = title.fontSize * 1.02, sLH = sub.fontSize * 1.3;
+  const subTop = V2.H - 150 - sub.lines.length * sLH;
+  const titleTop = subTop - 34 - title.lines.length * tLH;
+  const { svg: tSvg } = textBlockSvg(title.lines, x, titleTop + title.fontSize * 0.86, title.fontSize, { weight: 800, fill: '#fff', spacing: -2.5, lineHeightRatio: 1.02 });
+  const { svg: sSvg } = textBlockSvg(sub.lines, x, subTop + sub.fontSize * 0.9, sub.fontSize, { weight: 500, fill: '#fff', opacity: 0.88, spacing: 0, lineHeightRatio: 1.3 });
+  return v2svg(`
+  ${v2Photo(i, href, 0, 0, V2.W, V2.H)}
+  <rect width="${V2.W}" height="${V2.H}" fill="url(#af${i})"/>
+  ${logoTag(x, 104, 190)}
+  ${v2Tri(V2.W - 108, 132, 58, V2.CRIMSON)}
+  ${v2Pill(x, titleTop - 90, p.content.eyebrow, V2.CRIMSON, '#fff')}
+  ${tSvg}${sSvg}
+  <rect x="${x}" y="${V2.H - 96}" width="${V2.W - 160}" height="2" fill="#fff" fill-opacity="0.35"/>
+  <text x="${x}" y="${V2.H - 52}" font-family="Montserrat, sans-serif" font-size="22" font-weight="600" letter-spacing="3" fill="#fff" fill-opacity="0.8">${esc(String(p.content.tag || '').toUpperCase())}</text>
+  <text x="${V2.W - x}" y="${V2.H - 52}" text-anchor="end" font-family="Montserrat, sans-serif" font-size="22" font-weight="600" letter-spacing="1" fill="#fff" fill-opacity="0.8">thais.ma</text>`,
+    `<linearGradient id="af${i}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${V2.INK}" stop-opacity="0.55"/><stop offset="0.22" stop-color="${V2.INK}" stop-opacity="0"/>
+      <stop offset="0.4" stop-color="${V2.INK}" stop-opacity="0.12"/><stop offset="0.6" stop-color="${V2.INK}" stop-opacity="0.68"/><stop offset="1" stop-color="${V2.INK}" stop-opacity="0.96"/></linearGradient>`);
+}
+
+// 2. CADRE — fond clair, photo arrondie en haut, bloc crimson chevauchant, grand triangle en filigrane
+function tplCadre(p, i, href) {
+  const x = 80, maxWidth = V2.W - 160;
+  const title = fitTextBlock(p.content.titre, { maxWidth, startSize: 72, minSize: 46, maxLines: 3, weight: 800 });
+  const sub = fitTextBlock(p.content.sub, { maxWidth, startSize: 30, minSize: 23, maxLines: 2, weight: 500 });
+  const textH = title.lines.length * title.fontSize * 1.06 + (sub.lines.length ? 26 + sub.lines.length * sub.fontSize * 1.3 : 0);
+  const ph = Math.max(560, Math.min(760, V2.H - 150 - textH - 156));
+  const titleTop = 60 + ph + 96;
+  const { svg: tSvg, height: tH } = textBlockSvg(title.lines, x, titleTop + title.fontSize * 0.86, title.fontSize, { weight: 800, fill: V2.INK, spacing: -1.5, lineHeightRatio: 1.06 });
+  const { svg: sSvg } = textBlockSvg(sub.lines, x, titleTop + tH + 26 + sub.fontSize * 0.9, sub.fontSize, { weight: 500, fill: '#5A4A55', spacing: 0, lineHeightRatio: 1.3 });
+  const eb = String(p.content.eyebrow || '').toUpperCase();
+  const ebW = Math.min(maxWidth, measureTextWidth(eb, 26, 700) + eb.length * 3 + 64);
+  return v2svg(`
+  <rect width="${V2.W}" height="${V2.H}" fill="${V2.PAPER}"/>
+  ${v2Tri(V2.W + 40, V2.H + 40, 760, V2.CRIMSON, 0.06)}
+  <g clip-path="url(#cc${i})">${v2Photo(i, href, 40, 40, V2.W - 80, ph)}</g>
+  ${eb ? `<rect x="${x}" y="${40 + ph - 36}" width="${ebW}" height="72" fill="${V2.CRIMSON}"/>
+  <text x="${x + 32}" y="${40 + ph + 9}" font-family="Montserrat, sans-serif" font-size="26" font-weight="700" letter-spacing="3" fill="#fff">${esc(eb)}</text>` : ''}
+  ${tSvg}${sSvg}
+  ${logoTag(x, V2.H - 78, 170, 'crimson')}
+  <text x="${V2.W - x}" y="${V2.H - 70}" text-anchor="end" font-family="Montserrat, sans-serif" font-size="22" font-weight="700" letter-spacing="3" fill="${V2.CRIMSON}">${esc(String(p.content.tag || '').toUpperCase())}</text>`,
+    `<clipPath id="cc${i}"><rect x="40" y="40" width="${V2.W - 80}" height="${ph}" rx="28"/></clipPath>`);
+}
+
+// 3. CHIFFRE — fond crimson, photo bichromie en bas, chiffre-clé géant (Éducation)
+function tplChiffre(p, i, href) {
+  const x = 80, maxWidth = V2.W - 160;
+  const big = String(p.content.chiffre || p.content.eyebrow || '').trim();
+  const bigFit = fitTextBlock(big, { maxWidth, startSize: 280, minSize: 120, maxLines: 1, weight: 900 });
+  const title = fitTextBlock(p.content.titre, { maxWidth, startSize: 64, minSize: 40, maxLines: 3, weight: 800 });
+  const sub = fitTextBlock(p.content.sub, { maxWidth, startSize: 30, minSize: 22, maxLines: 2, weight: 500 });
+  const { svg: bSvg } = textBlockSvg(bigFit.lines, x - 8, 170 + bigFit.fontSize * 0.78, bigFit.fontSize, { weight: 900, fill: '#fff', spacing: -8 });
+  const titleTop = 170 + bigFit.fontSize * 0.95 + 30;
+  const { svg: tSvg, height: tH } = textBlockSvg(title.lines, x, titleTop + title.fontSize * 0.86, title.fontSize, { weight: 800, fill: '#fff', spacing: -1.5, lineHeightRatio: 1.06 });
+  const { svg: sSvg } = textBlockSvg(sub.lines, x, titleTop + tH + 24 + sub.fontSize * 0.9, sub.fontSize, { weight: 500, fill: '#fff', opacity: 0.85, spacing: 0, lineHeightRatio: 1.3 });
+  const subH = sub.lines.length ? 24 + sub.lines.length * sub.fontSize * 1.3 : 0;
+  const photoY = Math.round(Math.max(760, Math.min(980, titleTop + tH + subH + 70)));
+  return v2svg(`
+  <rect width="${V2.W}" height="${V2.H}" fill="${V2.CRIMSON}"/>
+  ${v2Photo(i, href, 0, photoY, V2.W, V2.H - photoY, `filter="url(#duo${i})"`)}
+  <rect x="0" y="${photoY}" width="${V2.W}" height="${V2.H - photoY}" fill="url(#cf${i})"/>
+  <polygon points="0,${photoY} ${V2.W},${photoY} ${V2.W},${photoY + 90}" fill="${V2.CRIMSON}"/>
+  ${logoTag(x, 96, 170)}
+  <text x="${V2.W - x}" y="104" text-anchor="end" font-family="Montserrat, sans-serif" font-size="22" font-weight="700" letter-spacing="3" fill="#fff" fill-opacity="0.85">${esc(String(p.content.tag || '').toUpperCase())}</text>
+  ${bSvg}${tSvg}${sSvg}`,
+    `<filter id="duo${i}" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0.33 0.33 0.33 0 0  0.33 0.33 0.33 0 0  0.33 0.33 0.33 0 0  0 0 0 1 0"/>
+      <feComponentTransfer><feFuncR type="table" tableValues="0.20 1"/><feFuncG type="table" tableValues="0.04 0.93"/><feFuncB type="table" tableValues="0.11 0.95"/></feComponentTransfer>
+    </filter>
+    <linearGradient id="cf${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${V2.CRIMSON}" stop-opacity="0.35"/><stop offset="1" stop-color="${V2.INK}" stop-opacity="0.15"/></linearGradient>`);
+}
+
+// 4. DIAGONALE — photo en haut coupée en biais, bloc encre, date ou badge (Actualités, Recrutement)
+function tplDiagonale(p, i, href) {
+  const x = 80, maxWidth = V2.W - 160, cut = 820;
+  const title = fitTextBlock(p.content.titre, { maxWidth, startSize: 78, minSize: 46, maxLines: 3, weight: 800 });
+  const sub = fitTextBlock(p.content.sub, { maxWidth, startSize: 30, minSize: 22, maxLines: 2, weight: 500 });
+  const blockH = title.lines.length * title.fontSize * 1.06 + (sub.lines.length ? 24 + sub.lines.length * sub.fontSize * 1.3 : 0);
+  const titleTop = Math.max(cut + 40, V2.H - 150 - blockH);
+  const { svg: tSvg, height: tH } = textBlockSvg(title.lines, x, titleTop + title.fontSize * 0.86, title.fontSize, { weight: 800, fill: '#fff', spacing: -1.5, lineHeightRatio: 1.06 });
+  const { svg: sSvg } = textBlockSvg(sub.lines, x, titleTop + tH + 24 + sub.fontSize * 0.9, sub.fontSize, { weight: 500, fill: '#fff', opacity: 0.8, spacing: 0, lineHeightRatio: 1.3 });
+  const badge = String(p.content.badge || p.content.eyebrow || '').toUpperCase();
+  const parts = badge.split(' ');
+  const l2 = parts.slice(1).join(' ');
+  const l2Size = l2 ? Math.min(40, Math.floor(40 * 172 / (measureTextWidth(l2, 40, 800) + l2.length * 4))) : 40;
+  return v2svg(`
+  <rect width="${V2.W}" height="${V2.H}" fill="${V2.INK}"/>
+  <g clip-path="url(#dg${i})">${v2Photo(i, href, 0, 0, V2.W, cut + 60)}<rect width="${V2.W}" height="420" fill="url(#dgt${i})"/></g>
+  <polygon points="0,${cut - 120} ${V2.W},${cut + 20} ${V2.W},${cut + 34} 0,${cut - 106}" fill="${V2.CRIMSON}"/>
+  ${badge ? `<rect x="${V2.W - x - 210}" y="80" width="210" height="210" fill="${V2.CRIMSON}"/>
+  <text x="${V2.W - x - 105}" y="${parts.length > 1 ? 180 : 205}" text-anchor="middle" font-family="Montserrat, sans-serif" font-size="${parts.length > 1 ? 96 : 54}" font-weight="900" letter-spacing="-3" fill="#fff">${esc(parts[0])}</text>
+  ${parts.length > 1 ? `<text x="${V2.W - x - 105}" y="240" text-anchor="middle" font-family="Montserrat, sans-serif" font-size="${l2Size}" font-weight="800" letter-spacing="${l2Size >= 36 ? 4 : 2}" fill="#fff">${esc(l2)}</text>` : ''}` : ''}
+  ${logoTag(x, 120, 180)}
+  ${tSvg}${sSvg}
+  <text x="${x}" y="${V2.H - 64}" font-family="Montserrat, sans-serif" font-size="22" font-weight="700" letter-spacing="3" fill="${V2.CRIMSON}">${esc(String(p.content.tag || '').toUpperCase())}</text>
+  ${v2Tri(V2.W - x - 30, V2.H - 60, 50, V2.CRIMSON)}`,
+    `<linearGradient id="dgt${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${V2.INK}" stop-opacity="0.6"/><stop offset="1" stop-color="${V2.INK}" stop-opacity="0"/></linearGradient><clipPath id="dg${i}"><polygon points="0,0 ${V2.W},0 ${V2.W},${cut + 20} 0,${cut - 120}"/></clipPath>`);
+}
+
+
+const TEMPLATE_FN = { bleed:tplBleed, split:tplSplit, topcard:tplTopcard, ribbon:tplRibbon, affiche:tplAffiche, cadre:tplCadre, chiffre:tplChiffre, diagonale:tplDiagonale };
+const isV2 = t => ['affiche','cadre','chiffre','diagonale'].includes(t);
+const tplSize = t => isV2(t) ? [1080,1350] : [1080,1080];
 
 const BRAND_VOICE_EXAMPLES = `Exemples de posts THAÏS déjà publiés et validés (à utiliser comme référence de ton, structure et niveau de précision — ne jamais copier, toujours produire un contenu neuf) :
 
@@ -346,7 +476,7 @@ function parseJson(t){
   return JSON.parse(t.slice(a, b+1));
 }
 async function imagen(prompt){
-  const d = await api('/api/imagen', { prompt, aspect_ratio:'1:1' });
+  const d = await api('/api/imagen', { prompt, aspect_ratio:'3:4' });
   const b64 = d.predictions?.[0]?.bytesBase64Encoded;
   if(!b64) throw new Error("Le générateur d'images n'a renvoyé aucune image");
   return 'data:image/png;base64,' + b64;
@@ -519,8 +649,8 @@ async function writeContent(s){
 Angle retenu : ${s.angle.angle}${s.angle.faits ? `\nFaits vérifiés à utiliser (n'en invente aucun autre) : ${s.angle.faits}` : ''}
 
 Rédige le post. Réponds :
-{"eyebrow":"surtitre court lié au sujet (nom du site, concept, chiffre clé) — jamais le nom de la thématique","titre":["ligne 1","ligne 2 facultative"],"sub":["une phrase d'appui"],"tag":"un ou deux mots","copy":"texte complet du post LinkedIn, paragraphes courts, 4-5 hashtags précis à la fin"${imgField}}`);
-  s.content = { eyebrow:j.eyebrow||'', titre:[].concat(j.titre||[]).filter(Boolean), sub:[].concat(j.sub||[]).filter(Boolean), tag:j.tag||'', copy:j.copy||'' };
+{"eyebrow":"surtitre court lié au sujet (nom du site, concept, chiffre clé) — jamais le nom de la thématique","titre":["ligne 1","ligne 2 facultative"],"sub":["une phrase d'appui"],"tag":"un ou deux mots","chiffre":"${s.cluster==='education' ? "un chiffre-clé très court affiché en géant (ex. ×3, 40 %, 24/7), UNIQUEMENT s'il figure dans les faits vérifiés ; sinon chaîne vide" : ''}","badge":"${s.cluster==='actualites' ? "date de l'événement au format JOUR MOIS abrégé (ex. 6 NOV), vide si pas de date précise" : s.cluster==='recrutement' ? 'ON RECRUTE' : ''}","copy":"texte complet du post LinkedIn, paragraphes courts, 4-5 hashtags précis à la fin"${imgField}}`);
+  s.content = { eyebrow:j.eyebrow||'', titre:[].concat(j.titre||[]).filter(Boolean), sub:[].concat(j.sub||[]).filter(Boolean), tag:j.tag||'', chiffre:j.chiffre||'', badge:j.badge||(s.cluster==='recrutement'?'ON RECRUTE':''), copy:j.copy||'' };
   if(j.imagen_prompt) s.imagenPrompt = j.imagen_prompt;
 }
 async function makeVisual(s){
@@ -553,11 +683,16 @@ function adjustText(id){
   const instr = document.getElementById('adjT').value.trim(); if(!instr) return;
   return run(id, async ()=>{
     const s = slotById(id);
-    const j = await claude(systemPrompt(), `Post actuel (JSON) : ${JSON.stringify(s.content)}\n\nDemande de modification : ${instr}\n\nRenvoie le post complet modifié, même structure JSON (eyebrow, titre, sub, tag, copy).`);
-    s.content = { eyebrow:j.eyebrow||s.content.eyebrow, titre:[].concat(j.titre||s.content.titre), sub:[].concat(j.sub||s.content.sub), tag:j.tag||s.content.tag, copy:j.copy||s.content.copy };
+    const j = await claude(systemPrompt(), `Post actuel (JSON) : ${JSON.stringify(s.content)}\n\nDemande de modification : ${instr}\n\nRenvoie le post complet modifié, même structure JSON (eyebrow, titre, sub, tag, chiffre, badge, copy).`);
+    s.content = { eyebrow:j.eyebrow||s.content.eyebrow, titre:[].concat(j.titre||s.content.titre), sub:[].concat(j.sub||s.content.sub), tag:j.tag||s.content.tag, chiffre:j.chiffre??s.content.chiffre, badge:j.badge??s.content.badge, copy:j.copy||s.content.copy };
   });
 }
-function nextLayout(id){ const s=slotById(id); s.template = TEMPLATE_ORDER[(TEMPLATE_ORDER.indexOf(s.template)+1)%TEMPLATE_ORDER.length]; save(); render(); }
+function nextLayout(id){
+  const s=slotById(id);
+  do { s.template = TEMPLATE_ORDER[(TEMPLATE_ORDER.indexOf(s.template)+1)%TEMPLATE_ORDER.length]; }
+  while(s.template==='chiffre' && !String(s.content.chiffre||'').trim());
+  save(); render();
+}
 function regenPhoto(id){ return run(id, async ()=>{ await makeVisual(slotById(id)); }); }
 function validate(id){
   return run(id, async ()=>{
@@ -570,12 +705,17 @@ function validate(id){
 
 // ================================================================ visuels
 function slotHref(s){ return s.assetFile ? assetUrl(s.assetFile) : s.photo; }
-function svgFor(s, href){ return TEMPLATE_FN[s.template]({ ...s, content:s.content }, s.id.replace(/\W/g,''), href ?? slotHref(s)); }
+function effTemplate(s){
+  let t = TEMPLATE_FN[s.template] ? s.template : 'cadre';
+  if(t==='chiffre' && !String(s.content.chiffre||'').trim()) t = 'cadre';
+  return t;
+}
+function svgFor(s, href){ return TEMPLATE_FN[effTemplate(s)]({ ...s, content:s.content }, s.id.replace(/\W/g,''), href ?? slotHref(s)); }
 
 let FONT_CSS = null;
 async function embeddedFontCss(){
   if(FONT_CSS) return FONT_CSS;
-  const css = await (await fetch('https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap')).text();
+  const css = await (await fetch('https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap')).text();
   const blocks = css.split('/*').filter(b=>/^\s*latin(-ext)?\s*\*\//.test(b));
   let out = '';
   for(const b of blocks){
@@ -600,8 +740,9 @@ async function exportPng(id){
     svg = svg.replace(/<svg([^>]*)>/, `<svg$1><style>${fonts}</style>`);
     const img = new Image();
     await new Promise((res,rej)=>{ img.onload=res; img.onerror=()=>rej(new Error('Rendu du visuel impossible')); img.src = 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg); });
-    const cv = document.createElement('canvas'); cv.width = cv.height = 1080;
-    cv.getContext('2d').drawImage(img,0,0,1080,1080);
+    const [W,H] = tplSize(effTemplate(s));
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    cv.getContext('2d').drawImage(img,0,0,W,H);
     const a = document.createElement('a'); a.download = `thais_${s.cluster}_${(s.content.titre[0]||'post').toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,40)}.png`;
     a.href = cv.toDataURL('image/png'); a.click();
   }catch(e){ errors[id] = 'Export : '+e.message; render(); }
@@ -637,7 +778,7 @@ function render(){
     const needPhoto = !s.assetFile && !s.photo;
     body = `<div class="studio">
       <div class="visual">
-        <div class="frame">${svgFor(s)}</div>
+        <div class="frame" style="aspect-ratio:${tplSize(effTemplate(s)).join('/')}">${svgFor(s)}</div>
         ${s.status!=='valide' ? `
         <div class="tool"><input id="adjV" placeholder="Modifier le visuel : vue de nuit, plan plus serré${s.cluster==='actifs'?', un autre site…':', ambiance chantier…'}" onkeydown="if(event.key==='Enter')adjustVisual('${s.id}')"><button class="btn" onclick="adjustVisual('${s.id}')" ${busy[s.id]?'disabled':''}>Appliquer</button></div>
         <div class="row"><button class="btn quiet" onclick="nextLayout('${s.id}')">Autre mise en page</button>${needPhoto?`<button class="btn quiet" onclick="regenPhoto('${s.id}')">Générer la photo</button>`:''}</div>` : ''}
