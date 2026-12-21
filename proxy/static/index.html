@@ -113,7 +113,7 @@ const LOGO_RATIO = 548/154;
 
 // ================================================================ référentiels
 const CLUSTERS = {
-  actualites:  { label:'Actualités', voice:"Ton fédérateur et sobre. Actualité nationale marocaine réelle (sport — ex. Lions de l'Atlas —, fête nationale, grand événement). Jamais opportuniste, relié avec justesse aux valeurs THAÏS (rigueur, esprit d'équipe, engagement)." },
+  actualites:  { label:'Actualités', voice:"Ton fédérateur et sobre. Temps fort réel de l'année au Maroc : fête nationale (Fête du Trône, Marche Verte, Indépendance…), fête religieuse ou culturelle (Aïd, Ramadan, Yennayer), journée mondiale liée aux métiers de THAÏS (eau, énergie, sécurité au travail, environnement), grand rendez-vous économique ou immobilier. Le sport n'est qu'un sujet parmi d'autres, rarement. Jamais opportuniste, relié avec justesse aux métiers ou aux valeurs de THAÏS." },
   education:   { label:'Éducation FM', voice:"Ton pédagogique et expert. Explique un concept concret du Facility Management, de la maintenance multitechnique, de la GMAO ou de la copropriété. Chiffres uniquement s'ils sont sourcés ; sinon, pas de chiffre." },
   actifs:      { label:'Actifs THAÏS', voice:"Mise en avant d'un site géré par THAÏS, nommément. Détail concret des prestations sur ce site. Ton fier et rigoureux, jamais générique." },
   recrutement: { label:'Recrutement', voice:"Marque employeur. Métier précis, compétences, ou culture d'entreprise vécue sur le terrain. Invite clairement à candidater." }
@@ -311,7 +311,7 @@ const BRAND_VOICE_EXAMPLES = `Exemples de posts THAÏS déjà publiés et valid�
 
 [Éducation FM] "🔧 Attendre la panne, c'est payer 3 fois le prix.\\n\\nDans la gestion de bâtiments, deux philosophies s'opposent :\\n\\n❌ Maintenance CURATIVE\\n→ Coût 3x plus élevé\\n→ Immobilisation prolongée\\n→ Impact sur les occupants\\n\\n✅ Maintenance PRÉVENTIVE (notre approche)\\n→ +40% de durée de vie des équipements\\n→ -35% de pannes imprévues\\n→ Reporting GMAO en temps réel\\n\\nAnticiper, c'est maîtriser.\\n\\n#THAÏS #MaintenancePréventive #GMAO #FacilityManagement"
 
-[Actualités] "🦁 Tout un pays derrière ses Lions.\\n\\nAu-delà du sport, c'est une fierté nationale qui rassemble. La performance, la rigueur, l'esprit d'équipe : des valeurs que nous partageons au quotidien chez THAÏS.\\n\\nBravo aux Lions de l'Atlas pour ce parcours qui inspire tout le Maroc. 🇲🇦\\n\\nParce que l'excellence, sur le terrain comme dans nos métiers, est toujours un travail collectif.\\n\\n#LionsDelAtlas #Maroc #FiertéNationale #THAÏS #Football"
+[Actualités] "🇲🇦 6 novembre. Il y a des dates qui rappellent ce qu'un pays peut accomplir quand il avance ensemble.\\n\\nLa Marche Verte reste un symbole d'unité, de discipline et d'engagement collectif. Ces valeurs, nos équipes les vivent chaque jour sur le terrain : sur chaque site, chaque intervention compte, et personne ne réussit seul.\\n\\nEn ce jour de commémoration, toute l'équipe THAÏS s'associe à la fierté nationale.\\n\\n#MarcheVerte #Maroc #THAÏS #EspritDÉquipe #PropertyManagement"
 
 Constantes de style à reproduire : accroche courte avec 1 emoji en ouverture, paragraphes courts, liste à puces ✅/❌ quand pertinent, chute qui relie au métier ou aux valeurs THAÏS, 4-5 hashtags précis (#THAÏS + mots-clés du sujet). Jamais de superlatifs vides ni de ton commercial appuyé.`;
 
@@ -379,7 +379,7 @@ async function loadCalendar(){
     const today = new Date().toISOString().slice(0,10);
     CALENDAR = r.content.split('\n').filter(l=>/^\|\s*\d{4}-\d{2}-\d{2}/.test(l)).map(l=>{
       const c = l.split('|').map(x=>x.trim().replace(/\[manuel\]/g,'').trim());
-      return {date:c[1], evenement:c[2], angle:c[3], source:c[4]};
+      return c.length>=6 ? {date:c[1], evenement:c[2], categorie:c[3], angle:c[4], source:c[5]} : {date:c[1], evenement:c[2], categorie:'', angle:c[3], source:c[4]};
     }).filter(e=>e.date>=today);
   }catch(e){}
 }
@@ -450,7 +450,11 @@ function contextBlock(slot){
   const others = week.slots.filter(s=>s.id!==slot.id && s.angle).map(s=>`- ${s.angle.angle}`).join('\n');
   let t = `Thématique : ${c.label}\nConsigne : ${c.voice}\nDate du jour : ${new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}`;
   if(slot.cluster==='actifs') t += `\nSite imposé (photo disponible) : ${assetName(slot.assetFile)}`;
-  if(slot.cluster==='actualites' && upcomingEvents(28).length) t += `\nTemps forts vérifiés des 4 prochaines semaines (calendrier éditorial THAÏS) — privilégie-les :\n${upcomingEvents(28).map(e=>`- ${e.date} : ${e.evenement} (angle : ${e.angle}; source : ${e.source})`).join('\n')}`;
+  if(slot.cluster==='actualites' && upcomingEvents(45).length) t += `\nTemps forts vérifiés des 6 prochaines semaines (calendrier éditorial THAÏS) — choisis parmi eux en variant les catégories :\n${upcomingEvents(45).map(e=>`- ${e.date} : ${e.evenement}${e.categorie?` [${e.categorie}]`:''} (angle : ${e.angle}; source : ${e.source})`).join('\n')}`;
+  if(slot.cluster==='actualites'){
+    const lastNews = HISTORY.filter(h=>h.cluster==='actualites').slice(-4).map(h=>`${h.titre} ${h.angle||''}`).join(' ');
+    if(/foot|lions|match|can |coupe|mondial|sport/i.test(lastNews)) t += `\nUn post sportif a déjà été publié récemment : choisis cette fois un sujet NON sportif.`;
+  }
   if(slot.cluster==='actualites') t += `\nUtilise la recherche web pour trouver UNE actualité marocaine fédératrice récente ou imminente, avec les faits exacts (date, adversaire, lieu).${SOURCES.newsDomains.length?` Sources à privilégier : ${SOURCES.newsDomains.join(', ')}.`:''}`;
   if(slot.cluster==='education' && SOURCES.fmDomains.length) t += `\nPour tout chiffre, vérifie-le par la recherche web, de préférence sur : ${SOURCES.fmDomains.join(', ')}.`;
   if(recent) t += `\n\nDéjà publié sur cette thématique (ne pas refaire) :\n${recent}`;

@@ -4,6 +4,17 @@ on:
   schedule:
     - cron: "23 6 * * 1"   # chaque lundi vers 6h20 (heure du Maroc)
   workflow_dispatch:        # bouton « Run workflow » pour lancer à la main
+    inputs:
+      mode:
+        description: "Type de veille"
+        type: choice
+        default: amorcage
+        options:
+          - amorcage    # enchaîne : calendrier 12 mois, pratiques LinkedIn, visuels, veille complète
+          - standard
+          - annuel
+          - pratiques
+          - visuels
 
 permissions:
   contents: write
@@ -16,7 +27,7 @@ concurrency:
 jobs:
   veille:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -40,7 +51,16 @@ jobs:
       - name: Lancer la veille
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: python scripts/veille.py
+          MODE: ${{ github.event.inputs.mode || 'standard' }}
+        run: |
+          if [ "$MODE" = "amorcage" ]; then MODES="annuel pratiques visuels standard"; else MODES="$MODE"; fi
+          OK=0
+          for m in $MODES; do
+            echo "::group::Veille $m"
+            if VEILLE_MODE=$m python scripts/veille.py; then OK=$((OK+1)); else echo "::warning::La veille $m a échoué"; fi
+            echo "::endgroup::"
+          done
+          [ "$OK" -gt 0 ] || exit 1
 
       - name: Enregistrer dans le repo
         run: |
@@ -61,7 +81,7 @@ jobs:
           for n in $(gh issue list --label veille --state open --json number --jq '.[].number'); do
             gh issue close "$n" --comment "Remplacé par la veille du $(date +%d/%m/%Y)."
           done
-          gh issue create --label veille --title "📰 Veille du $(date +%d/%m/%Y)" --body-file veille_resume.md
+          gh issue create --label veille --title "📰 Veille du $(date +%d/%m/%Y)${{ github.event.inputs.mode == 'amorcage' && ' (amorçage)' || '' }}" --body-file veille_resume.md
 
       - name: Signaler un échec
         if: failure()
