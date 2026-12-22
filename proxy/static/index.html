@@ -110,6 +110,7 @@
   .ccount{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:rgba(28,11,20,.75);color:#fff;font-size:.78rem;font-weight:700;padding:3px 10px;border-radius:12px}
   .angle .pub{display:block;margin-top:6px;color:var(--crimson);font-weight:700;font-size:.8rem}
   .pubdate{background:#F6E8EF;color:var(--crimson-deep);border-radius:6px;padding:9px 12px;font-weight:700;font-size:.86rem;margin:0 0 16px}
+  .btn.li{background:#0A66C2} .btn.li:hover{background:#004182}
   .validated{display:flex;align-items:center;gap:10px;color:var(--ok);font-weight:700;margin-top:16px}
 </style>
 </head>
@@ -121,7 +122,7 @@
 </header>
 <div class="app">
   <aside class="rail">
-    <h2>Semaine</h2>
+    <h2 id="weekTitle">Semaine</h2>
     <div class="week-date" id="weekDate"></div>
     <div id="slots"></div>
     <div class="spacer"></div>
@@ -693,10 +694,24 @@ function emptySlot(cluster, i){
   return { id: Date.now()+'_'+i, cluster, status:'vide', angles:[], angle:null, assetFile:'',
            content:null, imagenPrompt:'', photo:null, template:pickTemplateFor(cluster) };
 }
-async function newWeek(){
+// Semaine de publication : du lundi au vendredi ; le week-end, on prépare la semaine suivante
+function targetMonday(d=new Date()){
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const wd = x.getDay();               // 0 = dimanche
+  x.setDate(x.getDate() + (wd===0 ? 1 : wd===6 ? 2 : 1-wd));
+  return x;
+}
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function weekLabel(mondayIso){
+  const m = new Date(mondayIso+'T12:00:00'), f = new Date(m); f.setDate(m.getDate()+4);
+  const dm = d => `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`;
+  return `du ${dm(m)} au ${dm(f)}`;
+}
+function weekStartOf(w){ return w.weekStart || isoDay(targetMonday(new Date(w.createdAt))); }
+async function newWeek(auto=false){
   await READY;
-  if(week && week.slots.some(s=>s.status==='redige') && !confirm('Des posts rédigés ne sont pas validés. Les abandonner et préparer une nouvelle semaine ?')) return;
-  week = { createdAt: new Date().toISOString(), slots: planClusters().map(emptySlot) };
+  if(!auto && week && week.slots.some(s=>s.status==='redige') && !confirm('Des posts rédigés ne sont pas validés. Les abandonner et préparer une nouvelle semaine ?')) return;
+  week = { createdAt: new Date().toISOString(), weekStart: isoDay(targetMonday()), slots: planClusters().map(emptySlot) };
   selected = 0; errors = {}; save(); render();
   week.slots.forEach(s => proposeAngles(s.id));
 }
@@ -1066,13 +1081,18 @@ async function writeAll(){
   const worker = async ()=>{ while(queue.length){ const s = queue.shift(); await chooseAngle(s.id, 0); } };
   await Promise.all([worker(), worker()]);
 }
+// Publication LinkedIn : bouton prêt, connexion à configurer (rien n'est publié pour l'instant)
+function postLinkedIn(id){
+  alert("La connexion à LinkedIn n'est pas encore configurée : rien n'a été publié.\n\nEn attendant, utilisez « Copier le texte » et « Télécharger le visuel » (ou le PDF du carrousel), puis publiez depuis la page THAÏS.");
+}
 function copyText(id, btn){
   navigator.clipboard.writeText(slotById(id).content.copy).then(()=>{ btn.textContent='Texte copié'; setTimeout(()=>btn.textContent='Copier le texte',1800); });
 }
 
 // ================================================================ rendu
 function render(){
-  document.getElementById('weekDate').textContent = week ? 'Préparée le ' + new Date(week.createdAt).toLocaleDateString('fr-FR',{day:'numeric',month:'long'}) : '';
+  document.getElementById('weekTitle').textContent = week ? `Semaine ${weekLabel(weekStartOf(week))}` : `Semaine ${weekLabel(isoDay(targetMonday()))}`;
+  document.getElementById('weekDate').textContent = week && weekStartOf(week)!==isoDay(targetMonday()) ? `Semaine passée : la nouvelle (${weekLabel(isoDay(targetMonday()))}) sera préparée quand ses posts rédigés seront validés ou abandonnés.` : '';
   document.getElementById('slots').innerHTML = !week ? '' : week.slots.map((s,i)=>`
     <button class="slot ${i===selected?'on':''} ${s.status==='valide'?'valide':''}" onclick="selected=${i};save();render()">
       <span class="n">${s.status==='valide'?'✓':i+1}</span>
@@ -1080,7 +1100,7 @@ function render(){
       <span class="t ${s.content?'':'empty'}">${s.content ? esc(s.content.titre.join(' ')) : busy[s.id] ? 'Préparation des angles…' : s.status==='angles' ? 'Angle à choisir' : errors[s.id] ? 'Erreur — à relancer' : 'À préparer'}</span></span>
     </button>`).join('');
   const m = document.getElementById('main');
-  if(!week){ m.innerHTML = `<div class="empty-state"><h2>Aucune semaine en cours</h2><p>L'outil prépare 4 posts, un par thématique (Actifs, Éducation, Actualités, Recrutement), puis propose 3 angles pour chacun.</p><button class="btn" onclick="newWeek()">Préparer la semaine</button></div>`; return; }
+  if(!week){ m.innerHTML = `<div class="busy"><div class="spin"></div>Préparation de la semaine ${weekLabel(isoDay(targetMonday()))}…</div>`; return; }
   const s = week.slots[selected];
   const step = s.status==='valide' ? 3 : s.status==='redige' ? 2 : 1;
   const steps = ['Angle','Rédaction','Validé'].map((l,i)=>`<span class="${i+1<step||(step===3&&i===2)?'done':i+1===step?'now':''}">${l}</span>`).join('');
@@ -1114,6 +1134,7 @@ function render(){
         <div class="row">
           <button class="btn quiet" onclick="copyText('${s.id}',this)">Copier le texte</button>
           <button class="btn quiet" onclick="exportPng('${s.id}')">Télécharger le visuel</button>
+          <button class="btn li" onclick="postLinkedIn('${s.id}')">Poster sur LinkedIn</button>
           ${s.status==='valide' ? '' : `<button class="btn ok" onclick="validate('${s.id}')" ${busy[s.id]?'disabled':''}>Valider le post</button>`}
         </div>
         ${s.status==='valide' ? `<div class="validated">✓ Validé et ajouté à l'historique</div>` : ''}
@@ -1141,6 +1162,12 @@ let READY = (async ()=>{
     : `${ASSETS.length} photos, ${HISTORY.length} posts publiés, ${SOURCES.loaded ? 'sources chargées' : 'sources.md absent'}`;
   render();
 })();
+// Ouverture du Studio : la semaine en cours se prépare toute seule, une seule fois (pas à chaque rechargement)
+READY.then(()=>{
+  const cur = isoDay(targetMonday());
+  if(!week) return newWeek(true);
+  if(weekStartOf(week)!==cur && !week.slots.some(s=>s.status==='redige')) return newWeek(true);
+});
 async function loadAssets(){ try{ ASSETS = await api('/api/assets'); ASSETS_ERR=''; if(!REFS.length) REFS = (await api('/api/references')).references || []; repairAssets(); }catch(e){ ASSETS_ERR = e.message; } }
 // Posts préparés avant le changement de banque photo : leur ancienne photo n'existe plus
 function repairAssets(){
