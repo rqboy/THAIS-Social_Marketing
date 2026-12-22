@@ -81,7 +81,7 @@
   .text textarea{width:100%;min-height:340px;border:1.5px solid var(--line);border-radius:6px;padding:12px;font-size:.88rem;line-height:1.6;resize:vertical}
   .text textarea:focus{border-color:var(--crimson);outline:none}
   .note{font-size:.82rem;color:var(--muted);margin-top:8px}
-  .err{background:#FDECEF;border:1px solid #F3C2CF;color:#8A1538;border-radius:6px;padding:10px 12px;font-size:.84rem;margin-top:12px}
+  .err{background:#FDECEF;border:1px solid #F3C2CF;color:#8A1538;border-radius:6px;padding:10px 12px;font-size:.84rem;margin:0 0 16px}
   .busy{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.88rem;margin:16px 0}
   .spin{width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--crimson);border-radius:50%;animation:sp .8s linear infinite}
   @keyframes sp{to{transform:rotate(360deg)}}
@@ -92,6 +92,12 @@
   .feed-t .more{color:var(--muted);font-weight:600}
   .warn{background:#FFF7E6;border:1px solid #F2D49B;color:#6B4A00;border-radius:6px;padding:10px 12px;font-size:.84rem;margin-top:12px}
   .warn ul{margin:6px 0 0 18px}
+  .vfields{margin-top:10px;border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+  .vfields summary{cursor:pointer;font-weight:700;font-size:.84rem;color:var(--crimson)}
+  .vf{display:block;margin-top:8px}
+  .vf span{display:block;font-size:.74rem;font-weight:600;color:var(--muted);margin-bottom:3px}
+  .vf input,.vf textarea{width:100%;border:1.5px solid var(--line);border-radius:6px;padding:7px 10px;font-size:.84rem;font-family:inherit;resize:vertical}
+  .vf input:focus,.vf textarea:focus{border-color:var(--crimson);outline:none}
   .validated{display:flex;align-items:center;gap:10px;color:var(--ok);font-weight:700;margin-top:16px}
 </style>
 </head>
@@ -107,6 +113,7 @@
     <div class="week-date" id="weekDate"></div>
     <div id="slots"></div>
     <div class="spacer"></div>
+    <button class="btn" onclick="writeAll()" title="Rédige chaque post avec le premier angle proposé">Tout rédiger</button>
     <button class="btn quiet" onclick="newWeek()">Préparer une nouvelle semaine</button>
   </aside>
   <main id="main"></main>
@@ -871,6 +878,39 @@ async function exportPng(id){
     a.href = cv.toDataURL('image/png'); a.click();
   }catch(e){ errors[id] = 'Export : '+e.message; render(); }
 }
+// Texte du visuel modifiable directement, avec mise à jour immédiate de l'image
+function visualFields(s){
+  const c = s.content;
+  const f = (key, label, val, extra='') => `<label class="vf"><span>${label}</span><input value="${esc(val)}" oninput="editVisual('${s.id}','${key}',this.value)" ${extra}></label>`;
+  return `<details class="vfields" ${OPEN_FIELDS?'open':''} ontoggle="OPEN_FIELDS=this.open"><summary>Modifier le texte de l'image</summary>
+    <label class="vf"><span>Titre</span><textarea rows="2" oninput="editVisual('${s.id}','titre',this.value)">${esc((c.titre||[]).join('\n'))}</textarea></label>
+    ${f('eyebrow','Surtitre',c.eyebrow)}
+    ${f('sub',"Phrase d'appui",(c.sub||[]).join(' '))}
+    ${s.cluster==='education' ? f('chiffre','Chiffre clé',c.chiffre,'placeholder="ex. ×3, 24/7 (vide = pas de gabarit Chiffre)"') : ''}
+    ${s.cluster==='actualites' || s.cluster==='recrutement' ? f('badge','Carré bordeaux',c.badge,'placeholder="ex. 6 NOV, ON RECRUTE"') : ''}
+    ${f('tag','Mot en bas',c.tag)}
+    <div class="note">Le titre passe à la ligne là où vous mettez un retour à la ligne.</div>
+  </details>`;
+}
+let OPEN_FIELDS = false;
+function editVisual(id, key, val){
+  const s = slotById(id);
+  if(key==='titre') s.content.titre = val.split('\n').map(x=>x.trim()).filter(Boolean);
+  else if(key==='sub') s.content.sub = val.trim() ? [val] : [];
+  else s.content[key] = val;
+  const fr = document.getElementById('frame');
+  if(fr){ fr.innerHTML = svgFor(s); fr.style.aspectRatio = tplSize(effTemplate(s)).join('/'); }
+  save();
+}
+// Rédige d'un coup tous les posts de la semaine avec leur premier angle (2 à la fois)
+async function writeAll(){
+  if(!week) return;
+  const todo = week.slots.filter(s=>s.angles.length && !s.content && !busy[s.id]);
+  if(!todo.length){ alert(week.slots.some(s=>busy[s.id]) ? 'Les angles sont encore en préparation : réessayez dans un instant.' : 'Tous les posts sont déjà rédigés.'); return; }
+  const queue = [...todo];
+  const worker = async ()=>{ while(queue.length){ const s = queue.shift(); await chooseAngle(s.id, 0); } };
+  await Promise.all([worker(), worker()]);
+}
 function copyText(id, btn){
   navigator.clipboard.writeText(slotById(id).content.copy).then(()=>{ btn.textContent='Texte copié'; setTimeout(()=>btn.textContent='Copier le texte',1800); });
 }
@@ -902,7 +942,8 @@ function render(){
     const needPhoto = !s.assetFile && !s.photo;
     body = `<div class="studio">
       <div class="visual">
-        <div class="frame" style="aspect-ratio:${tplSize(effTemplate(s)).join('/')}">${svgFor(s)}</div>
+        <div class="frame" id="frame" style="aspect-ratio:${tplSize(effTemplate(s)).join('/')}">${svgFor(s)}</div>
+        ${s.status!=='valide' ? visualFields(s) : ''}
         ${s.status!=='valide' ? `
         <div class="tool"><input id="adjV" placeholder="Modifier le visuel : vue de nuit, plan plus serré${s.cluster==='actifs'?', un autre site…':', ambiance chantier…'}" onkeydown="if(event.key==='Enter')adjustVisual('${s.id}')"><button class="btn" onclick="adjustVisual('${s.id}')" ${busy[s.id]?'disabled':''}>Appliquer</button></div>
         <div class="row"><button class="btn quiet" onclick="nextLayout('${s.id}')">Autre mise en page</button>${needPhoto?`<button class="btn quiet" onclick="regenPhoto('${s.id}')">Générer la photo</button>`:''}</div>` : ''}
@@ -925,7 +966,7 @@ function render(){
     </div>${busy[s.id] ? spin('Mise à jour…') : ''}`;
   }
   m.innerHTML = `<div class="head"><h2>Post ${selected+1}</h2><span class="cluster">${CLUSTERS[s.cluster].label}${s.cluster==='actifs'&&s.assetFile?` — ${esc(assetName(s.assetFile))}`:''}</span></div>
-    <div class="steps">${steps}</div>${body}${err}`;
+    <div class="steps">${steps}</div>${err}${body}`;
 }
 
 // ================================================================ démarrage
