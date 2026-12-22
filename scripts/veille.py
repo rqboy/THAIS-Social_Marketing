@@ -91,12 +91,13 @@ CFG = MODES[MODE]
 if CFG.get("model") and not os.environ.get("VEILLE_MODEL"):
     MODELS.insert(0, CFG["model"])
 
+KNOWN_CONTENT = "\n".join("- " + p for p in bullets(section(sources_md, r"PATTERNS \("))) or "(aucun)"
 USER = f"""Date du jour : {TODAY.isoformat()}. Type de veille : {CFG["focus"]}.
 
 Sources de référence (à explorer en priorité, sans t'y limiter) : {", ".join(domains)}.
 
 Patterns de contenu déjà connus (ne pas les répéter) :
-{chr(10).join("- " + p for p in bullets(section(sources_md, "PATTERNS \\(")) ) or "(aucun)"}
+{KNOWN_CONTENT}
 
 Patterns visuels déjà connus :
 {chr(10).join("- " + p for p in bullets(section(sources_md, "PATTERNS VISUELS"))) or "(aucun)"}
