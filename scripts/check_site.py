@@ -66,6 +66,13 @@ check("Historique des posts", isinstance(h, list), f"{len(h)} posts" if isinstan
 code, body, dt = get("/api/text/sources.md")
 check("Banque de sources (sources.md)", code == 200 and '"found":true' in body.replace(" ", ""), f"HTTP {code}")
 
+code, body, dt = get("/api/claude-status")
+try:
+    cs = json.loads(body) if code == 200 else {}
+except ValueError:
+    cs = {}
+check("Claude (clé et crédit Anthropic)", cs.get("ok") is True, cs.get("detail") or f"HTTP {code} — {body[:200]}")
+
 failed = [r for r in results if not r[1]]
 print(f"Surveillance de {BASE} — {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}\n")
 for name, ok, detail in results:

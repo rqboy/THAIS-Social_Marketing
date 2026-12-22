@@ -189,29 +189,35 @@ class Message(BaseModel):
 
 
 class ClaudeRequest(BaseModel):
-    model: str = "claude-sonnet-4-6"
-    max_tokens: int = 3000
+    model: str = os.environ.get("CLAUDE_MODEL", "claude-opus-5-6")
+    max_tokens: int = 16000
+    effort: str = "medium"
     system: str = ""
     messages: List[Message]
     use_web_search: bool = False
     allowed_domains: Optional[List[str]] = None
 
 
-@app.post("/api/claude")
-async def proxy_claude(req: ClaudeRequest):
+def _claude_error(status: int, text: str) -> HTTPException:
+    """Traduit les erreurs de l'API en messages compréhensibles dans le Studio."""
+    low = text.lower()
+    if "credit balance" in low:
+        return HTTPException(402, "Crédit Anthropic épuisé : rechargez-le sur console.anthropic.com (Plans & Billing), puis relancez.")
+    if status == 401:
+        return HTTPException(401, "Clé ANTHROPIC_API_KEY refusée : vérifiez-la dans les variables d'environnement Render.")
+    if status == 429:
+        return HTTPException(429, "Trop de demandes en même temps vers Claude : patientez une minute puis relancez.")
+    if status in (500, 529):
+        return HTTPException(503, "Claude est momentanément surchargé : relancez dans quelques instants.")
+    return HTTPException(status, text)
+
+
+async def _anthropic(payload: dict, timeout: float = 300.0) -> dict:
     api_key = os.environ.get("ANTHROPIC_API_KEY")
     if not api_key:
-        raise HTTPException(500, "ANTHROPIC_API_KEY not set")
-    payload = {"model": req.model, "max_tokens": req.max_tokens, "messages": [m.model_dump() for m in req.messages]}
-    if req.system:
-        payload["system"] = req.system
-    if req.use_web_search:
-        tool = {"type": "web_search_20250305", "name": "web_search", "max_uses": 3}
-        if req.allowed_domains:
-            tool["allowed_domains"] = req.allowed_domains
-        payload["tools"] = [tool]
+        raise HTTPException(500, "ANTHROPIC_API_KEY absente sur Render")
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(180.0, connect=15.0)) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(timeout, connect=15.0)) as client:
             resp = await client.post(
                 "https://api.anthropic.com/v1/messages",
                 headers={"x-api-key": api_key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
@@ -220,8 +226,50 @@ async def proxy_claude(req: ClaudeRequest):
     except httpx.HTTPError as e:
         raise HTTPException(504, f"Claude n'a pas répondu à temps ({type(e).__name__}) : réessaie")
     if resp.status_code != 200:
-        raise HTTPException(resp.status_code, resp.text)
+        raise _claude_error(resp.status_code, resp.text)
     return resp.json()
+
+
+@app.post("/api/claude")
+async def proxy_claude(req: ClaudeRequest):
+    messages = [m.model_dump() for m in req.messages]
+    payload = {"model": req.model, "max_tokens": max(req.max_tokens, 8000), "messages": messages,
+               "output_config": {"effort": req.effort}}
+    if req.system:
+        payload["system"] = req.system
+    if req.use_web_search:
+        tool = {"type": "web_search_20260318", "name": "web_search", "max_uses": 5}
+        if req.allowed_domains:
+            tool["allowed_domains"] = req.allowed_domains
+        payload["tools"] = [tool]
+    data = await _anthropic(payload)
+    # La recherche web peut s'interrompre (pause_turn) : on relance pour obtenir la réponse finale.
+    for _ in range(3):
+        if data.get("stop_reason") != "pause_turn":
+            break
+        payload["messages"] = messages + [{"role": "assistant", "content": data["content"]}]
+        data = await _anthropic(payload)
+    if data.get("stop_reason") == "refusal":
+        raise HTTPException(422, "Claude a refusé cette demande : reformulez l'angle ou la consigne.")
+    return data
+
+
+_CLAUDE_STATUS: dict = {}
+
+
+@app.get("/api/claude-status")
+async def claude_status():
+    """Vérifie (au plus toutes les 10 min) que la clé et le crédit Anthropic fonctionnent. Utilisé par la surveillance."""
+    now = datetime.now(timezone.utc).timestamp()
+    if _CLAUDE_STATUS and now - _CLAUDE_STATUS["at"] < 600:
+        return _CLAUDE_STATUS["res"]
+    try:
+        await _anthropic({"model": "claude-haiku-5-5", "max_tokens": 16, "messages": [{"role": "user", "content": "ok"}]}, timeout=60)
+        res = {"ok": True, "detail": "Clé et crédit Anthropic opérationnels"}
+    except HTTPException as e:
+        res = {"ok": False, "detail": str(e.detail)[:300]}
+    _CLAUDE_STATUS.update(at=now, res=res)
+    return res
 
 
 # ---------------------------------------------------------------- Images

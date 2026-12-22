@@ -86,6 +86,12 @@
   .spin{width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--crimson);border-radius:50%;animation:sp .8s linear infinite}
   @keyframes sp{to{transform:rotate(360deg)}}
   @media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+  .feed{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:14px;background:#FAFAFA}
+  .feed-h{font-size:.74rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+  .feed-t{font-size:.88rem;line-height:1.45;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1d1d1d}
+  .feed-t .more{color:var(--muted);font-weight:600}
+  .warn{background:#FFF7E6;border:1px solid #F2D49B;color:#6B4A00;border-radius:6px;padding:10px 12px;font-size:.84rem;margin-top:12px}
+  .warn ul{margin:6px 0 0 18px}
   .validated{display:flex;align-items:center;gap:10px;color:var(--ok);font-weight:700;margin-top:16px}
 </style>
 </head>
@@ -435,15 +441,76 @@ const TEMPLATE_FN = { bleed:tplBleed, split:tplSplit, topcard:tplTopcard, ribbon
 const isV2 = t => ['affiche','cadre','chiffre','diagonale'].includes(t);
 const tplSize = t => isV2(t) ? [1080,1350] : [1080,1080];
 
-const BRAND_VOICE_EXAMPLES = `Exemples de posts THAÏS déjà publiés et validés (à utiliser comme référence de ton, structure et niveau de précision — ne jamais copier, toujours produire un contenu neuf) :
+const BRAND_VOICE_EXAMPLES = `Exemples de ton THAÏS (référence de ton et de précision ; ne jamais les copier, et ne jamais reprendre leur structure à l'identique) :
 
-[Actifs] "🏛️ Au cœur de Rabat, le siège de la CMR exige une continuité de service sans faille.\\n\\nTHAÏS assure la maintenance multitechnique de ce site institutionnel stratégique : des dizaines de milliers de m², des équipements critiques, une exigence permanente.\\n\\nNos interventions couvrent :\\n✅ Climatisation & ventilation (CVC)\\n✅ Installations électriques courant fort / faible\\n✅ Plomberie & sécurité incendie\\n✅ Suivi GMAO en temps réel\\n\\nParce que maintenir les lieux qui servent les citoyens, c'est un devoir d'excellence.\\n\\n#THAÏS #FacilityManagement #CMR #MaintenanceTechnique #Rabat"
+[Actifs] "La gare de Casa-Voyageurs ne ferme jamais. Ni la nuit, ni les jours de fête.\\n\\nPour nos équipes, ça veut dire intervenir sur la climatisation, l'électricité ou la plomberie pendant que des milliers de voyageurs passent à côté, sans que personne ne s'en rende compte.\\n\\nC'est tout l'enjeu de la maintenance multitechnique d'un site en exploitation : planifier finement, intervenir vite, et ne rien laisser au hasard.\\n\\n#THAÏS #FacilityManagement #Casablanca"
 
-[Éducation FM] "🔧 Attendre la panne, c'est payer 3 fois le prix.\\n\\nDans la gestion de bâtiments, deux philosophies s'opposent :\\n\\n❌ Maintenance CURATIVE\\n→ Coût 3x plus élevé\\n→ Immobilisation prolongée\\n→ Impact sur les occupants\\n\\n✅ Maintenance PRÉVENTIVE (notre approche)\\n→ +40% de durée de vie des équipements\\n→ -35% de pannes imprévues\\n→ Reporting GMAO en temps réel\\n\\nAnticiper, c'est maîtriser.\\n\\n#THAÏS #MaintenancePréventive #GMAO #FacilityManagement"
+[Éducation FM] "Une GMAO, à quoi ça sert concrètement ?\\n\\nÀ savoir, pour chaque équipement d'un bâtiment, ce qui a été fait, quand, par qui, et ce qui doit être fait ensuite.\\n\\nSans cet historique, chaque panne est traitée comme la première. Avec lui, on repère les équipements qui lâchent souvent, on planifie les remplacements et on rend des comptes précis au propriétaire.\\n\\nC'est l'outil le moins visible du Facility Management, et l'un des plus utiles.\\n\\n#GMAO #Maintenance #THAÏS"
 
-[Actualités] "🇲🇦 6 novembre. Il y a des dates qui rappellent ce qu'un pays peut accomplir quand il avance ensemble.\\n\\nLa Marche Verte reste un symbole d'unité, de discipline et d'engagement collectif. Ces valeurs, nos équipes les vivent chaque jour sur le terrain : sur chaque site, chaque intervention compte, et personne ne réussit seul.\\n\\nEn ce jour de commémoration, toute l'équipe THAÏS s'associe à la fierté nationale.\\n\\n#MarcheVerte #Maroc #THAÏS #EspritDÉquipe #PropertyManagement"
+[Actualités] "6 novembre. La Marche Verte reste un symbole d'unité et d'engagement collectif.\\n\\nCes valeurs, nos équipes les vivent chaque jour sur le terrain : sur un site, personne ne réussit seul.\\n\\nToute l'équipe THAÏS s'associe à cette journée de fierté nationale.\\n\\n#MarcheVerte #Maroc #THAÏS"
 
-Constantes de style à reproduire : accroche courte avec 1 emoji en ouverture, paragraphes courts, liste à puces ✅/❌ quand pertinent, chute qui relie au métier ou aux valeurs THAÏS, 4-5 hashtags précis (#THAÏS + mots-clés du sujet). Jamais de superlatifs vides ni de ton commercial appuyé.`;
+Règles d'écriture :
+- Écris comme un professionnel marocain qui connaît le terrain, pas comme une brochure. Phrases simples, concrètes, verbes d'action.
+- L'accroche (première ligne) fait moins de 120 caractères et donne envie de cliquer sur « voir plus » : un fait, une situation concrète ou une question précise.
+- Au plus un emoji dans tout le post, et aucun n'est obligatoire. Pas de liste ✅/❌/→, sauf si la structure demandée est une liste.
+- 3 ou 4 hashtags précis à la fin.
+- Aucun chiffre, pourcentage, surface ou date qui ne figure pas dans les faits vérifiés ou la fiche du site.
+- Jamais de nom de fichier, de code ou d'identifiant technique dans le texte.
+- Bannis les formules creuses : « leader », « excellence », « inégalé », « incontournable », « véritable », « au cœur de », « dans un monde où », « plus que jamais », « n'a jamais été aussi », « faire la différence », « c'est un devoir ».`;
+
+// Structures de post : une est imposée à chaque rédaction pour éviter que tous les posts se ressemblent
+const STRUCTURES = {
+  terrain:   { label:'Récit de terrain', consigne:"Raconte une situation concrète vécue sur le site ou le métier (un moment, une contrainte, une intervention), puis ce qu'elle dit du métier. Pas de liste." },
+  question:  { label:'Question-réponse', consigne:"Ouvre sur une question que se pose vraiment un décideur ou un gestionnaire, puis réponds-y en 2 ou 3 paragraphes courts. Pas de liste." },
+  liste:     { label:'Liste courte', consigne:"Une accroche, puis une liste de 3 à 4 points concrets (tirets simples, pas d'emoji), puis une phrase de conclusion." },
+  contraste: { label:'Avant / après', consigne:"Oppose deux situations (sans et avec, avant et après, idée reçue et réalité) en 2 paragraphes courts, puis conclus. Pas d'emoji de liste." },
+  court:     { label:'Post très court', consigne:"Trois à cinq phrases au total, percutantes. Pas de liste." },
+  coulisses: { label:'Coulisses du métier', consigne:"Montre ce qu'on ne voit pas : ce qui se passe avant, pendant ou après une intervention, du point de vue de l'équipe. Pas de liste." }
+};
+const STRUCTURES_BY_CLUSTER = {
+  actifs:['terrain','coulisses','liste','court'], education:['question','contraste','liste','court'],
+  actualites:['court','terrain'], recrutement:['coulisses','question','liste','court']
+};
+function pickStructure(slot){
+  const pool = STRUCTURES_BY_CLUSTER[slot.cluster] || Object.keys(STRUCTURES);
+  const used = new Set(week.slots.filter(x=>x.id!==slot.id).map(x=>x.structure).filter(Boolean));
+  const fresh = pool.filter(k=>!used.has(k) && k!==slot.structure);
+  return rnd(fresh.length ? fresh : pool.filter(k=>k!==slot.structure).length ? pool.filter(k=>k!==slot.structure) : pool);
+}
+
+// Contrôle automatique avant validation : signale ce qui trahit un texte bâclé ou inventé
+const BANNED = ['leader','excellence','inégalé','incontournable','véritable','au cœur de','dans un monde où','plus que jamais',"n'a jamais été aussi",'faire la différence',"c'est un devoir"];
+function checkPost(s){
+  const c = s.content || {}; const copy = String(c.copy||''); const low = copy.toLowerCase();
+  const out = [];
+  const files = copy.match(/\b[\w-]+\.(jpe?g|png|webp|gif)\b/gi) || [];
+  const fileBase = s.assetFile ? s.assetFile.replace(/\.[^.]+$/,'').toLowerCase() : '';
+  const ids = copy.match(/\b(?=[\w]*\d)(?=[\w]*[A-Z])(?=[\w]*[a-z])[A-Za-z\d]{5,}\b/g) || [];
+  if(ids.length) out.push(`Identifiant technique dans le texte (${ids.slice(0,2).join(', ')}) : probablement un nom de fichier.`);
+  if(files.length || (fileBase && fileBase.length>3 && low.includes(fileBase))) out.push("Le texte contient un nom de fichier : à retirer.");
+  const known = [s.angle?.faits||'', JSON.stringify(refOf(s.assetFile)||{})].join(' ');
+  const nums = [...new Set((copy.match(/[+\-−]?\d[\d\s,.]*\s?(%|m²|m2|ans|étages|sites|techniciens|collaborateurs|millions?|milliards?|MDH|DH)/gi)||[]).map(x=>x.trim()))];
+  const unknown = nums.filter(n=>!known.includes(n.replace(/^[+\-−]/,'').replace(/\s?(%|m²|m2|ans|étages|sites|techniciens|collaborateurs|millions?|milliards?|MDH|DH)$/i,'').trim()));
+  if(unknown.length) out.push(`Chiffre absent des faits vérifiés : ${unknown.slice(0,3).join(', ')}. Vérifiez-le ou retirez-le.`);
+  const marks = (copy.match(/[✅❌✔️👉→]/gu)||[]).length;
+  if(marks>=3 && s.structure!=='liste') out.push(`${marks} puces ✅/❌/→ : c'est le format qui fait le plus « texte IA ».`);
+  const emojis = (copy.replace(/[✅❌✔👉]/gu,'').match(/\p{Extended_Pictographic}/gu)||[]).length;
+  if(emojis>2) out.push(`${emojis} emojis : un seul suffit.`);
+  const tags = (copy.match(/#[\p{L}\d_]+/gu)||[]).length;
+  if(tags>5) out.push(`${tags} hashtags : 3 ou 4 suffisent.`);
+  const hook = copy.split('\n').find(l=>l.trim()) || '';
+  if(hook.length>140) out.push(`Accroche de ${hook.length} caractères : sous 120, elle reste visible avant « voir plus ».`);
+  if(copy.length>1500) out.push(`Texte long (${copy.length} caractères) : visez moins de 1 300.`);
+  const banned = BANNED.filter(w=>low.includes(w));
+  if(banned.length) out.push(`Formules creuses : ${banned.join(', ')}.`);
+  return out;
+}
+function feedPreview(copy){
+  const t = String(copy||'');
+  const cut = 210;
+  if(t.length<=cut) return esc(t).replace(/\n/g,'<br>');
+  return esc(t.slice(0,cut).replace(/\s+\S*$/,'')).replace(/\n/g,'<br>') + '<span class="more">… voir plus</span>';
+}
 
 // ================================================================ état
 const STORE = 'thais_studio_v1';
@@ -602,7 +669,7 @@ function contextBlock(slot){
     const lastNews = HISTORY.filter(h=>h.cluster==='actualites').slice(-4).map(h=>`${h.titre} ${h.angle||''}`).join(' ');
     if(/foot|lions|match|can |coupe|mondial|sport/i.test(lastNews)) t += `\nUn post sportif a déjà été publié récemment : choisis cette fois un sujet NON sportif.`;
   }
-  if(slot.cluster==='actualites') t += `\nUtilise la recherche web pour trouver UNE actualité marocaine fédératrice récente ou imminente, avec les faits exacts (date, adversaire, lieu).${SOURCES.newsDomains.length?` Sources à privilégier : ${SOURCES.newsDomains.join(', ')}.`:''}`;
+  if(slot.cluster==='actualites') t += `\nUtilise la recherche web pour trouver UNE actualité marocaine fédératrice récente ou imminente, avec les faits exacts (date, lieu, intitulé officiel).${SOURCES.newsDomains.length?` Sources à privilégier : ${SOURCES.newsDomains.join(', ')}.`:''}`;
   if(slot.cluster==='education' && SOURCES.fmDomains.length) t += `\nPour tout chiffre, vérifie-le par la recherche web, de préférence sur : ${SOURCES.fmDomains.join(', ')}.`;
   if(recent) t += `\n\nDéjà publié sur cette thématique (ne pas refaire) :\n${recent}`;
   if(others) t += `\n\nAutres posts prévus cette semaine (rester distinct) :\n${others}`;
@@ -643,13 +710,17 @@ function chooseAngle(id, idx){
   });
 }
 async function writeContent(s){
+  s.structure = pickStructure(s);
+  const st = STRUCTURES[s.structure];
   const imgField = s.assetFile ? '' : `, "imagen_prompt":"prompt en anglais pour générer la photo : scène réelle et précise au Maroc (ville, architecture, matériaux, lumière), cadrage photographique explicite, no people, no text, no logos${SOURCES.visualPatterns ? ' ; applique ces règles visuelles : '+SOURCES.visualPatterns.replace(/\n/g,' ').replace(/"/g,"'") : ''}"`;
   const j = await claude(systemPrompt(), `${contextBlock(s)}
 
 Angle retenu : ${s.angle.angle}${s.angle.faits ? `\nFaits vérifiés à utiliser (n'en invente aucun autre) : ${s.angle.faits}` : ''}
 
+Structure imposée pour ce post : ${st.label}. ${st.consigne}
+
 Rédige le post. Réponds :
-{"eyebrow":"surtitre court lié au sujet (nom du site, concept, chiffre clé) — jamais le nom de la thématique","titre":["ligne 1","ligne 2 facultative"],"sub":["une phrase d'appui"],"tag":"un ou deux mots","chiffre":"${s.cluster==='education' ? "un chiffre-clé très court affiché en géant (ex. ×3, 40 %, 24/7), UNIQUEMENT s'il figure dans les faits vérifiés ; sinon chaîne vide" : ''}","badge":"${s.cluster==='actualites' ? "date de l'événement au format JOUR MOIS abrégé (ex. 6 NOV), vide si pas de date précise" : s.cluster==='recrutement' ? 'ON RECRUTE' : ''}","copy":"texte complet du post LinkedIn, paragraphes courts, 4-5 hashtags précis à la fin"${imgField}}`);
+{"eyebrow":"surtitre court lié au sujet (nom du site, concept, chiffre clé) — jamais le nom de la thématique","titre":["ligne 1","ligne 2 facultative"],"sub":["une phrase d'appui"],"tag":"un ou deux mots","chiffre":"${s.cluster==='education' ? "un chiffre-clé très court affiché en géant (ex. ×3, 40 %, 24/7), UNIQUEMENT s'il figure dans les faits vérifiés ; sinon chaîne vide" : ''}","badge":"${s.cluster==='actualites' ? "date de l'événement au format JOUR MOIS abrégé (ex. 6 NOV), vide si pas de date précise" : s.cluster==='recrutement' ? 'ON RECRUTE' : ''}","copy":"texte complet du post LinkedIn selon la structure imposée et les règles d'écriture, 3-4 hashtags précis à la fin"${imgField}}`);
   s.content = { eyebrow:j.eyebrow||'', titre:[].concat(j.titre||[]).filter(Boolean), sub:[].concat(j.sub||[]).filter(Boolean), tag:j.tag||'', chiffre:j.chiffre||'', badge:j.badge||(s.cluster==='recrutement'?'ON RECRUTE':''), copy:j.copy||'' };
   if(j.imagen_prompt) s.imagenPrompt = j.imagen_prompt;
 }
@@ -693,8 +764,11 @@ function nextLayout(id){
   while(s.template==='chiffre' && !String(s.content.chiffre||'').trim());
   save(); render();
 }
+function rewrite(id){ return run(id, async ()=>{ await writeContent(slotById(id)); }); }
 function regenPhoto(id){ return run(id, async ()=>{ await makeVisual(slotById(id)); }); }
 function validate(id){
+  const w = checkPost(slotById(id));
+  if(w.length && !confirm('Points à vérifier avant de valider :\n\n- '+w.join('\n- ')+'\n\nValider quand même ?')) return;
   return run(id, async ()=>{
     const s = slotById(id);
     await api('/api/history', { cluster:s.cluster, titre:s.content.titre.join(' '), angle:s.angle?.angle||'', asset:s.assetFile||'', copy:s.content.copy });
@@ -785,16 +859,18 @@ function render(){
         ${needPhoto && !busy[s.id] ? `<div class="note">La photo générée n'est pas conservée après fermeture de l'onglet.</div>` : ''}
       </div>
       <div class="text">
-        <label for="copy">Texte du post${s.angle?` — angle : ${esc(s.angle.angle)}`:''}</label>
-        <textarea id="copy" ${s.status==='valide'?'readonly':''} oninput="slotById('${s.id}').content.copy=this.value;save()">${esc(s.content.copy)}</textarea>
+        <div class="feed"><div class="feed-h">Aperçu dans le fil LinkedIn</div><div class="feed-t" id="feedT">${feedPreview(s.content.copy)}</div></div>
+        <label for="copy">Texte du post${s.structure?` — ${esc(STRUCTURES[s.structure]?.label||'')}`:''}${s.angle?` — angle : ${esc(s.angle.angle)}`:''}</label>
+        <textarea id="copy" ${s.status==='valide'?'readonly':''} oninput="slotById('${s.id}').content.copy=this.value;document.getElementById('feedT').innerHTML=feedPreview(this.value);save()">${esc(s.content.copy)}</textarea>
         ${s.status!=='valide' ? `<div class="tool"><input id="adjT" placeholder="Modifier le texte : plus court, ton plus direct, ajoute un chiffre sourcé…" onkeydown="if(event.key==='Enter')adjustText('${s.id}')"><button class="btn" onclick="adjustText('${s.id}')" ${busy[s.id]?'disabled':''}>Appliquer</button></div>` : ''}
+        ${s.status!=='valide' && checkPost(s).length ? `<div class="warn"><b>À vérifier avant publication</b><ul>${checkPost(s).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
         <div class="row">
           <button class="btn quiet" onclick="copyText('${s.id}',this)">Copier le texte</button>
           <button class="btn quiet" onclick="exportPng('${s.id}')">Télécharger le visuel</button>
           ${s.status==='valide' ? '' : `<button class="btn ok" onclick="validate('${s.id}')" ${busy[s.id]?'disabled':''}>Valider le post</button>`}
         </div>
         ${s.status==='valide' ? `<div class="validated">✓ Validé et ajouté à l'historique</div>` : ''}
-        ${s.status!=='valide' ? `<div class="row"><button class="btn quiet" onclick="slotById('${s.id}').content=null;slotById('${s.id}').status='angles';save();render()">Changer d'angle</button></div>` : ''}
+        ${s.status!=='valide' ? `<div class="row"><button class="btn quiet" onclick="rewrite('${s.id}')" ${busy[s.id]?'disabled':''}>Réécrire autrement</button><button class="btn quiet" onclick="slotById('${s.id}').content=null;slotById('${s.id}').status='angles';save();render()">Changer d'angle</button></div>` : ''}
       </div>
     </div>${busy[s.id] ? spin('Mise à jour…') : ''}`;
   }

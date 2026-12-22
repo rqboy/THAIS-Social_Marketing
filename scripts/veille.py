@@ -118,7 +118,7 @@ def call_claude():
             for _ in range(4):  # la recherche web peut demander plusieurs tours (stop_reason = pause_turn)
                 body = json.dumps({
                     "model": model, "max_tokens": 16000 if MODE == "annuel" else 8000, "system": SYSTEM, "messages": messages,
-                    "tools": [{"type": "web_search_20250305", "name": "web_search", "max_uses": 25 if MODE == "annuel" else 12}],
+                    "tools": [{"type": "web_search_20260318", "name": "web_search", "max_uses": 25 if MODE == "annuel" else 12}],
                 }).encode()
                 req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, headers={
                     "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
