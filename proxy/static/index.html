@@ -533,14 +533,21 @@ async function api(path, body, attempt=0){
 }
 async function claude(system, user, {webSearch=false, maxTokens=1800}={}){
   const d = await api('/api/claude', { system, messages:[{role:'user', content:user}], use_web_search:webSearch, max_tokens: webSearch ? 4000 : maxTokens });
-  const texts = (d.content||[]).filter(b=>b.type==='text').map(b=>b.text);
-  for(let i=texts.length-1;i>=0;i--){ if(texts[i].includes('{')) return parseJson(texts[i]); }
-  throw new Error('Réponse de Claude sans contenu exploitable');
+  // Avec la recherche web, la réponse arrive découpée en plusieurs blocs de texte (citations) : on les recolle.
+  const blocks = d.content||[];
+  const lastTool = blocks.map(b=>b.type).lastIndexOf('web_search_tool_result');
+  const text = blocks.slice(lastTool+1).filter(b=>b.type==='text').map(b=>b.text).join('');
+  const j = parseJson(text) || parseJson(blocks.filter(b=>b.type==='text').map(b=>b.text).join(''));
+  if(j) return j;
+  throw new Error(d.stop_reason==='max_tokens' ? 'Réponse de Claude coupée (trop longue) : relancez' : 'Réponse de Claude sans contenu exploitable : relancez');
 }
 function parseJson(t){
-  t = t.replace(/```json|```/g,'');
-  const a = t.indexOf('{'), b = t.lastIndexOf('}');
-  return JSON.parse(t.slice(a, b+1));
+  t = String(t||'').replace(/```json|```/g,'');
+  const b = t.lastIndexOf('}');
+  for(let a = t.indexOf('{'); a>=0 && a<b; a = t.indexOf('{', a+1)){
+    try{ return JSON.parse(t.slice(a, b+1)); }catch(e){}
+  }
+  return null;
 }
 async function imagen(prompt){
   const d = await api('/api/imagen', { prompt, aspect_ratio:'3:4' });
