@@ -275,7 +275,7 @@ async def claude_status():
 # ---------------------------------------------------------------- Images
 class ImagenRequest(BaseModel):
     prompt: str
-    model: str = "imagen-3.0-generate-002"
+    model: str = "imagen-4.0-generate-001"
     aspect_ratio: str = "1:1"
     sample_count: int = 1
 
@@ -299,17 +299,21 @@ async def _imagen(req: ImagenRequest, api_key: str):
         )
         if resp.status_code == 200:
             return resp.json()
-        if resp.status_code in (403, 404):  # repli sur le modèle d'image Gemini
-            gem = await client.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key={api_key}",
-                json={"contents": [{"parts": [{"text": req.prompt}]}], "generationConfig": {"responseModalities": ["IMAGE"]}},
-            )
+        if resp.status_code in (400, 403, 404):  # Imagen indisponible pour cette clé : repli sur le modèle d'image Gemini
+            imagen_err = f"Imagen {resp.status_code} : {resp.text[:160]}"
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key={api_key}"
+            gen = {"responseModalities": ["IMAGE"], "imageConfig": {"aspectRatio": req.aspect_ratio}}
+            gem = await client.post(url, json={"contents": [{"parts": [{"text": req.prompt}]}], "generationConfig": gen})
+            if gem.status_code == 400:  # format non accepté : on réessaie sans imposer le format
+                gen.pop("imageConfig")
+                gem = await client.post(url, json={"contents": [{"parts": [{"text": req.prompt}]}], "generationConfig": gen})
             if gem.status_code == 200:
                 try:
                     parts = gem.json()["candidates"][0]["content"]["parts"]
                     b64 = next(p["inlineData"]["data"] for p in parts if "inlineData" in p)
-                    return {"predictions": [{"bytesBase64Encoded": b64}], "fallback": "gemini-2.5-flash-image"}
+                    return {"predictions": [{"bytesBase64Encoded": b64}], "fallback": "gemini-2.5-flash-image",
+                            "aspect_ratio": "imageConfig" in gen, "imagen_error": imagen_err}
                 except (KeyError, IndexError, StopIteration):
-                    raise HTTPException(502, "Réponse Gemini sans image exploitable")
+                    raise HTTPException(502, "Le générateur d'images n'a pas renvoyé d'image (contenu refusé ?) : reformulez la demande")
             raise HTTPException(gem.status_code, f"Imagen refusé ({resp.status_code}) et repli Gemini échoué : {gem.text[:300]}")
     raise HTTPException(resp.status_code, resp.text)

@@ -560,8 +560,34 @@ function parseJson(t){
 async function imagen(prompt){
   const d = await api('/api/imagen', { prompt, aspect_ratio:'3:4' });
   const b64 = d.predictions?.[0]?.bytesBase64Encoded;
-  if(!b64) throw new Error("Le générateur d'images n'a renvoyé aucune image");
-  return 'data:image/png;base64,' + b64;
+  if(!b64) throw new Error("le générateur d'images n'a renvoyé aucune image");
+  return toJpeg('data:image/png;base64,' + b64);
+}
+// PNG de ~2 Mo → JPEG de qualité, plus léger à garder dans le navigateur
+function toJpeg(src){
+  return new Promise(res=>{
+    const im = new Image();
+    im.onload = ()=>{ const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im,0,0); res(c.toDataURL('image/jpeg',0.92)); };
+    im.onerror = ()=>res(src);
+    im.src = src;
+  });
+}
+// Les images générées sont gardées dans le navigateur (IndexedDB) : elles survivent au rechargement de la page
+const photoStore = (()=>{
+  let dbp = null;
+  const db = ()=> dbp || (dbp = new Promise((res,rej)=>{ const r = indexedDB.open('thais_studio_photos',1); r.onupgradeneeded = ()=>r.result.createObjectStore('photos'); r.onsuccess = ()=>res(r.result); r.onerror = ()=>rej(r.error); }));
+  const tx = async (mode, fn)=>{ const d = await db(); return new Promise((res,rej)=>{ const t = d.transaction('photos',mode); const q = fn(t.objectStore('photos')); t.oncomplete = ()=>res(q && q.result); t.onerror = ()=>rej(t.error); }); };
+  return {
+    put: (k,v)=>tx('readwrite', st=>st.put(v,k)).catch(()=>{}),
+    get: k=>tx('readonly', st=>st.get(k)).catch(()=>null),
+    keepOnly: async ids=>{ try{ const keys = await tx('readonly', st=>st.getAllKeys()); await tx('readwrite', st=>{ keys.filter(k=>!ids.includes(k)).forEach(k=>st.delete(k)); }); }catch(e){} }
+  };
+})();
+async function restorePhotos(){
+  if(!week) return;
+  for(const s of week.slots){ if(!s.assetFile && !s.photo){ const p = await photoStore.get(s.id); if(p) s.photo = p; } }
+  photoStore.keepOnly(week.slots.map(s=>s.id));
+  render();
 }
 
 // ================================================================ sources.md
@@ -625,7 +651,7 @@ async function newWeek(){
 function slotById(id){ return week.slots.find(s=>s.id===id); }
 
 // ================================================================ actifs
-const PHOTO_CLUSTERS = ['education','recrutement'];   // vraies photos d'ambiance (bâtiments jamais nommés)
+const PHOTO_CLUSTERS = [];   // la banque de photos ne sert qu'aux posts Actifs ; les autres thématiques ont une image générée
 let REFS = [];
 function assetMeta(f){ return ASSETS.find(x=>x.file===f); }
 function assetName(f){ const a = assetMeta(f); return a ? (a.ref_nom || a.sujet || '') : ''; }
@@ -692,7 +718,7 @@ function proposeAngles(id){
   return run(id, async ()=>{
     await READY;
     const s = slotById(id);
-    if(s.cluster==='actifs' || PHOTO_CLUSTERS.includes(s.cluster)){
+    if(s.cluster==='actifs'){
       if(!ASSETS.length) await loadAssets();
       if(s.cluster==='actifs' && !ASSETS.length) throw new Error("Banque d'images inaccessible : " + (ASSETS_ERR || 'aucune photo trouvée'));
       s.assetFile = pickAsset(s);
@@ -710,14 +736,27 @@ function chooseAngle(id, idx){
     const s = slotById(id);
     s.angle = s.angles[idx];
     await writeContent(s);
-    await makeVisual(s);
     s.status = 'redige';
+    await makeVisual(s);
   });
+}
+// Consigne de description d'image : scène illustrant le sujet du post, ancrée au Maroc, jamais un site nommé
+function imagePromptRule(cluster){
+  const people = cluster==='recrutement' ? "montre des techniciens ou agents marocains au travail (tenue de travail sobre sans logo, gestes précis, visages naturels)"
+    : cluster==='education' ? "illustre concrètement le concept expliqué (équipement, local technique, intervention, outil), des personnes peuvent apparaître si cela sert le sujet"
+    : "illustre l'événement ou le sujet avec justesse, sans cliché touristique";
+  return `prompt en anglais pour générer une photo réaliste : ${people} ; scène précise au Maroc (ville, architecture, matériaux, lumière), cadrage photographique explicite, format portrait, photorealistic, no text, no logos, no recognizable real building`;
+}
+async function ensureImagePrompt(s){
+  if(s.imagenPrompt) return;
+  const j = await claude('Tu écris des prompts de génération de photo. Réponds UNIQUEMENT en JSON : {"imagen_prompt":"..."}',
+    `Post LinkedIn THAÏS (${CLUSTERS[s.cluster].label}) :\nTitre : ${(s.content?.titre||[]).join(' ')}\nTexte : ${s.content?.copy||''}\n\nÉcris le ${imagePromptRule(s.cluster)}.`);
+  s.imagenPrompt = j.imagen_prompt || '';
 }
 async function writeContent(s){
   s.structure = pickStructure(s);
   const st = STRUCTURES[s.structure];
-  const imgField = s.assetFile ? '' : `, "imagen_prompt":"prompt en anglais pour générer la photo : scène réelle et précise au Maroc (ville, architecture, matériaux, lumière), cadrage photographique explicite, no people, no text, no logos${SOURCES.visualPatterns ? ' ; applique ces règles visuelles : '+SOURCES.visualPatterns.replace(/\n/g,' ').replace(/"/g,"'") : ''}"`;
+  const imgField = s.assetFile ? '' : `, "imagen_prompt":"${imagePromptRule(s.cluster)}${SOURCES.visualPatterns ? ' ; applique ces règles visuelles : '+SOURCES.visualPatterns.replace(/\n/g,' ').replace(/"/g,"'") : ''}"`;
   const j = await claude(systemPrompt(), `${contextBlock(s)}
 
 Angle retenu : ${s.angle.angle}${s.angle.faits ? `\nFaits vérifiés à utiliser (n'en invente aucun autre) : ${s.angle.faits}` : ''}
@@ -731,8 +770,14 @@ Rédige le post. Réponds :
 }
 async function makeVisual(s){
   if(s.assetFile) return;
-  if(!s.imagenPrompt) throw new Error('Pas de description de photo à générer');
-  s.photo = await imagen(s.imagenPrompt);
+  try{
+    await ensureImagePrompt(s);
+    if(!s.imagenPrompt) throw new Error('aucune description de photo');
+    s.photo = await imagen(s.imagenPrompt);
+    await photoStore.put(s.id, s.photo);
+  }catch(e){
+    throw new Error(`Image non générée (${e.message}). Le texte est conservé : cliquez sur « Générer la photo » pour réessayer.`);
+  }
 }
 function adjustVisual(id){
   const instr = document.getElementById('adjV').value.trim(); if(!instr) return;
@@ -749,9 +794,9 @@ function adjustVisual(id){
     } else if(/mise en page|composition|gabarit|cadrage du texte/i.test(instr)) {
       s.template = TEMPLATE_ORDER[(TEMPLATE_ORDER.indexOf(s.template)+1) % TEMPLATE_ORDER.length];
     } else {
-      const j = await claude('Tu révises un prompt de génération de photo selon une demande. Garde : anglais, scène réelle au Maroc, no people, no text, no logos. Réponds UNIQUEMENT en JSON : {"imagen_prompt":"..."}',
+      const j = await claude('Tu révises un prompt de génération de photo selon une demande. Garde : anglais, scène réelle au Maroc, photorealistic, no text, no logos. Réponds UNIQUEMENT en JSON : {"imagen_prompt":"..."}',
         `Prompt actuel : ${s.imagenPrompt}\nDemande : ${instr}`);
-      s.imagenPrompt = j.imagen_prompt; s.photo = await imagen(s.imagenPrompt);
+      s.imagenPrompt = j.imagen_prompt; s.photo = await imagen(s.imagenPrompt); await photoStore.put(s.id, s.photo);
     }
   });
 }
@@ -861,7 +906,7 @@ function render(){
         ${s.status!=='valide' ? `
         <div class="tool"><input id="adjV" placeholder="Modifier le visuel : vue de nuit, plan plus serré${s.cluster==='actifs'?', un autre site…':', ambiance chantier…'}" onkeydown="if(event.key==='Enter')adjustVisual('${s.id}')"><button class="btn" onclick="adjustVisual('${s.id}')" ${busy[s.id]?'disabled':''}>Appliquer</button></div>
         <div class="row"><button class="btn quiet" onclick="nextLayout('${s.id}')">Autre mise en page</button>${needPhoto?`<button class="btn quiet" onclick="regenPhoto('${s.id}')">Générer la photo</button>`:''}</div>` : ''}
-        ${needPhoto && !busy[s.id] ? `<div class="note">La photo générée n'est pas conservée après fermeture de l'onglet.</div>` : ''}
+        ${needPhoto && !busy[s.id] && !errors[s.id] ? `<div class="note">Pas encore d'image pour ce post : cliquez sur « Générer la photo ».</div>` : ''}
       </div>
       <div class="text">
         <div class="feed"><div class="feed-h">Aperçu dans le fil LinkedIn</div><div class="feed-t" id="feedT">${feedPreview(s.content.copy)}</div></div>
@@ -886,7 +931,7 @@ function render(){
 // ================================================================ démarrage
 let READY = (async ()=>{
   document.getElementById('hlogo').src = LOGO_WHITE;
-  load(); render();
+  load(); render(); restorePhotos();
   const st = [];
   await document.fonts.ready;
   const [a,h,,,rf] = await Promise.allSettled([api('/api/assets'), api('/api/history'), loadSources(), loadCalendar(), api('/api/references')]);
@@ -905,13 +950,14 @@ function repairAssets(){
   if(!week || !ASSETS.length) return;
   let changed = false;
   for(const s of week.slots){
+    if(s.assetFile && s.cluster!=='actifs'){ s.assetFile = ''; changed = true; continue; }   // banque réservée aux Actifs
     if(!s.assetFile || assetMeta(s.assetFile)) continue;
     changed = true;
     if(s.cluster==='actifs'){
       const txt = JSON.stringify(s.content||{}).toLowerCase();
       const ref = REFS.find(r=>r.photos?.length && txt.includes(String(r.nom).toLowerCase()));
       s.assetFile = ref ? rnd(ref.photos.map(p=>p.file)) : '';
-    } else s.assetFile = pickAsset(s);
+    }
   }
   if(changed){ save(); render(); }
 }
