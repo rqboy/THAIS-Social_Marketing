@@ -100,9 +100,14 @@
   .vf input:focus,.vf textarea:focus{border-color:var(--crimson);outline:none}
   .carousel{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
   .carousel-h{font-size:.8rem;font-weight:700;color:var(--muted);margin-bottom:8px}
-  .strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
-  .strip .page{flex:0 0 132px;aspect-ratio:4/5;border-radius:4px;overflow:hidden;border:1px solid var(--line)}
-  .strip .page svg{width:100%;height:100%;display:block}
+  .cviewer{position:relative;border-radius:4px;overflow:hidden;background:var(--surface)}
+  .ctrack{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+  .ctrack::-webkit-scrollbar{display:none}
+  .cpage{flex:0 0 100%;aspect-ratio:4/5;scroll-snap-align:start}
+  .cpage svg{width:100%;height:100%;display:block}
+  .cnav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;border:none;background:rgba(255,255,255,.92);color:var(--crimson);font-size:1.6rem;font-weight:700;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+  .cnav.prev{left:10px} .cnav.next{right:10px}
+  .ccount{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:rgba(28,11,20,.75);color:#fff;font-size:.78rem;font-weight:700;padding:3px 10px;border-radius:12px}
   .validated{display:flex;align-items:center;gap:10px;color:var(--ok);font-weight:700;margin-top:16px}
 </style>
 </head>
@@ -421,7 +426,7 @@ function tplChiffre(p, i, href) {
     <linearGradient id="cf${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${V2.CRIMSON}" stop-opacity="0.35"/><stop offset="1" stop-color="${V2.INK}" stop-opacity="0.15"/></linearGradient>`);
 }
 
-// 4. DIAGONALE — photo en haut coupée en biais, bloc encre, date ou badge (Actualités, Recrutement)
+// 4. DIAGONALE — photo en haut coupée en biais, bloc encre (Actualités, Recrutement) ; plus de carré bordeaux en haut à droite
 function tplDiagonale(p, i, href) {
   const x = 80, maxWidth = V2.W - 160, cut = 820;
   const title = fitTextBlock(p.content.titre, { maxWidth, startSize: 78, minSize: 46, maxLines: 3, weight: 800 });
@@ -430,17 +435,10 @@ function tplDiagonale(p, i, href) {
   const titleTop = Math.max(cut + 40, V2.H - 150 - blockH);
   const { svg: tSvg, height: tH } = textBlockSvg(title.lines, x, titleTop + title.fontSize * 0.86, title.fontSize, { weight: 800, fill: '#fff', spacing: -1.5, lineHeightRatio: 1.06 });
   const { svg: sSvg } = textBlockSvg(sub.lines, x, titleTop + tH + 24 + sub.fontSize * 0.9, sub.fontSize, { weight: 500, fill: '#fff', opacity: 0.8, spacing: 0, lineHeightRatio: 1.3 });
-  const badge = String(p.content.badge || p.content.eyebrow || '').toUpperCase();
-  const parts = badge.split(' ');
-  const l2 = parts.slice(1).join(' ');
-  const l2Size = l2 ? Math.min(40, Math.floor(40 * 172 / (measureTextWidth(l2, 40, 800) + l2.length * 4))) : 40;
   return v2svg(`
   <rect width="${V2.W}" height="${V2.H}" fill="${V2.INK}"/>
   <g clip-path="url(#dg${i})">${v2Photo(i, href, 0, 0, V2.W, cut + 60)}<rect width="${V2.W}" height="420" fill="url(#dgt${i})"/></g>
   <polygon points="0,${cut - 120} ${V2.W},${cut + 20} ${V2.W},${cut + 34} 0,${cut - 106}" fill="${V2.CRIMSON}"/>
-  ${badge ? `<rect x="${V2.W - x - 210}" y="80" width="210" height="210" fill="${V2.CRIMSON}"/>
-  <text x="${V2.W - x - 105}" y="${parts.length > 1 ? 180 : 205}" text-anchor="middle" font-family="Montserrat, sans-serif" font-size="${parts.length > 1 ? 96 : 54}" font-weight="900" letter-spacing="-3" fill="#fff">${esc(parts[0])}</text>
-  ${parts.length > 1 ? `<text x="${V2.W - x - 105}" y="240" text-anchor="middle" font-family="Montserrat, sans-serif" font-size="${l2Size}" font-weight="800" letter-spacing="${l2Size >= 36 ? 4 : 2}" fill="#fff">${esc(l2)}</text>` : ''}` : ''}
   ${logoTag(x, 120, 180)}
   ${tSvg}${sSvg}
   <text x="${x}" y="${V2.H - 64}" font-family="Montserrat, sans-serif" font-size="22" font-weight="700" letter-spacing="3" fill="${V2.CRIMSON}">${esc(String(p.content.tag || '').toUpperCase())}</text>
@@ -810,8 +808,8 @@ Angle retenu : ${s.angle.angle}${s.angle.faits ? `\nFaits vérifiés à utiliser
 Structure imposée pour ce post : ${st.label}. ${st.consigne}
 
 Rédige le post. Réponds :
-{"eyebrow":"surtitre court lié au sujet (nom du site, concept, chiffre clé) — jamais le nom de la thématique","titre":["ligne 1","ligne 2 facultative"],"sub":["une phrase d'appui"],"tag":"un ou deux mots","chiffre":"${s.cluster==='education' ? "un chiffre-clé très court affiché en géant (ex. ×3, 40 %, 24/7), UNIQUEMENT s'il figure dans les faits vérifiés ; sinon chaîne vide" : ''}","badge":"${s.cluster==='actualites' ? "date de l'événement au format JOUR MOIS abrégé (ex. 6 NOV), vide si pas de date précise" : s.cluster==='recrutement' ? 'ON RECRUTE' : ''}","copy":"texte complet du post LinkedIn selon la structure imposée et les règles d'écriture, 3-4 hashtags précis à la fin"${imgField}}`);
-  s.content = { eyebrow:j.eyebrow||'', titre:[].concat(j.titre||[]).filter(Boolean), sub:[].concat(j.sub||[]).filter(Boolean), tag:j.tag||'', chiffre:j.chiffre||'', badge:j.badge||(s.cluster==='recrutement'?'ON RECRUTE':''), copy:j.copy||'' };
+{"eyebrow":"surtitre court lié au sujet (nom du site, concept, chiffre clé) — jamais le nom de la thématique","titre":["ligne 1","ligne 2 facultative"],"sub":["une phrase d'appui"],"tag":"un ou deux mots","chiffre":"${s.cluster==='education' ? "un chiffre-clé très court affiché en géant (ex. ×3, 40 %, 24/7), UNIQUEMENT s'il figure dans les faits vérifiés ; sinon chaîne vide" : ''}","copy":"texte complet du post LinkedIn selon la structure imposée et les règles d'écriture, 3-4 hashtags précis à la fin"${imgField}}`);
+  s.content = { eyebrow:j.eyebrow||'', titre:[].concat(j.titre||[]).filter(Boolean), sub:[].concat(j.sub||[]).filter(Boolean), tag:j.tag||'', chiffre:j.chiffre||'', badge:'', copy:j.copy||'' };
   if(j.imagen_prompt) s.imagenPrompt = j.imagen_prompt;
 }
 async function makeVisual(s){
@@ -850,7 +848,7 @@ function adjustText(id){
   const instr = document.getElementById('adjT').value.trim(); if(!instr) return;
   return run(id, async ()=>{
     const s = slotById(id);
-    const j = await claude(systemPrompt(), `Post actuel (JSON) : ${JSON.stringify(s.content)}\n\nDemande de modification : ${instr}\n\nRenvoie le post complet modifié, même structure JSON (eyebrow, titre, sub, tag, chiffre, badge, copy).`);
+    const j = await claude(systemPrompt(), `Post actuel (JSON) : ${JSON.stringify(s.content)}\n\nDemande de modification : ${instr}\n\nRenvoie le post complet modifié, même structure JSON (eyebrow, titre, sub, tag, chiffre, copy).`);
     s.content = { eyebrow:j.eyebrow||s.content.eyebrow, titre:[].concat(j.titre||s.content.titre), sub:[].concat(j.sub||s.content.sub), tag:j.tag||s.content.tag, chiffre:j.chiffre??s.content.chiffre, badge:j.badge??s.content.badge, copy:j.copy||s.content.copy };
   });
 }
@@ -920,7 +918,6 @@ function visualFields(s){
     ${f('eyebrow','Surtitre',c.eyebrow)}
     ${f('sub',"Phrase d'appui",(c.sub||[]).join(' '))}
     ${s.cluster==='education' ? f('chiffre','Chiffre clé',c.chiffre,'placeholder="ex. ×3, 24/7 (vide = pas de gabarit Chiffre)"') : ''}
-    ${s.cluster==='actualites' || s.cluster==='recrutement' ? f('badge','Carré bordeaux',c.badge,'placeholder="ex. 6 NOV, ON RECRUTE"') : ''}
     ${f('tag','Mot en bas',c.tag)}
     <div class="note">Le titre passe à la ligne là où vous mettez un retour à la ligne.</div>
   </details>`;
@@ -933,6 +930,7 @@ function editVisual(id, key, val){
   else s.content[key] = val;
   const fr = document.getElementById('frame');
   if(fr){ fr.innerHTML = svgFor(s); fr.style.aspectRatio = tplSize(effTemplate(s)).join('/'); }
+  if(s.carousel) refreshCarousel(s);
   save();
 }
 // ---------- carrousel ----------
@@ -958,6 +956,31 @@ function carouselSvgs(s, href){
   const c = s.carousel; const total = c.slides.length + 2;
   return [svgFor(s, href), ...c.slides.map((sl,k)=>tplSlide(sl, k+2, total)), tplSlideEnd(c.fin)];
 }
+// Visionneuse : les pages défilent dans l'encart du visuel (glisser, molette, flèches ou clavier)
+function carouselViewer(s){
+  const svgs = carouselSvgs(s);
+  return `<div class="cviewer"><div class="ctrack" id="ctrack" onscroll="carouselSync()">${svgs.map(v=>`<div class="cpage">${v}</div>`).join('')}</div>
+    <button class="cnav prev" onclick="carouselGo(-1)" aria-label="Page précédente">‹</button>
+    <button class="cnav next" onclick="carouselGo(1)" aria-label="Page suivante">›</button>
+    <div class="ccount" id="ccount">1 / ${svgs.length}</div></div>`;
+}
+function carouselGo(d){
+  const t = document.getElementById('ctrack'); if(!t) return;
+  const i = Math.round(t.scrollLeft / t.clientWidth) + d;
+  t.scrollTo({ left: Math.max(0, Math.min(t.children.length-1, i)) * t.clientWidth, behavior:'smooth' });
+}
+function carouselSync(){
+  const t = document.getElementById('ctrack'), c = document.getElementById('ccount'); if(!t || !c) return;
+  c.textContent = `${Math.round(t.scrollLeft / t.clientWidth) + 1} / ${t.children.length}`;
+}
+document.addEventListener('keydown', e=>{
+  if(!document.getElementById('ctrack') || /input|textarea/i.test(document.activeElement?.tagName||'')) return;
+  if(e.key==='ArrowRight') carouselGo(1); if(e.key==='ArrowLeft') carouselGo(-1);
+});
+function refreshCarousel(s){
+  const t = document.getElementById('ctrack'); if(!t) return;
+  carouselSvgs(s).forEach((v,k)=>{ if(t.children[k]) t.children[k].innerHTML = v; });
+}
 function carouselBlock(s){
   if(!s.carousel) return '';
   const svgs = carouselSvgs(s);
@@ -965,8 +988,7 @@ function carouselBlock(s){
     ${s.carousel.slides.map((sl,k)=>`<div class="vf"><span>Page ${k+2}</span><input value="${esc(sl.titre)}" oninput="editSlide('${s.id}',${k},'titre',this.value)"><textarea rows="2" oninput="editSlide('${s.id}',${k},'texte',this.value)">${esc(sl.texte)}</textarea></div>`).join('')}
     <div class="vf"><span>Page de fin</span><input value="${esc(s.carousel.fin.titre)}" oninput="editSlide('${s.id}',-1,'titre',this.value)"><textarea rows="2" oninput="editSlide('${s.id}',-1,'texte',this.value)">${esc(s.carousel.fin.texte)}</textarea></div>
   </details>`;
-  return `<div class="carousel"><div class="carousel-h">Carrousel : ${svgs.length} pages</div>
-    <div class="strip" id="strip">${svgs.map(v=>`<div class="page">${v}</div>`).join('')}</div>
+  return `<div class="carousel"><div class="carousel-h">Carrousel : ${svgs.length} pages, à faire défiler dans l'encart ci-dessus</div>
     ${edit}
     <div class="row"><button class="btn" onclick="exportPdf('${s.id}')">Télécharger le carrousel (PDF)</button>${s.status==='valide'?'':`<button class="btn quiet" onclick="makeCarousel('${s.id}')" ${busy[s.id]?'disabled':''}>Refaire le carrousel</button><button class="btn quiet" onclick="slotById('${s.id}').carousel=null;save();render()">Retirer</button>`}</div>
     <div class="note">Sur LinkedIn : « Ajouter un document », puis choisissez ce PDF.</div></div>`;
@@ -974,8 +996,7 @@ function carouselBlock(s){
 function editSlide(id, k, key, val){
   const s = slotById(id);
   (k<0 ? s.carousel.fin : s.carousel.slides[k])[key] = val;
-  const st = document.getElementById('strip');
-  if(st) st.innerHTML = carouselSvgs(s).map(v=>`<div class="page">${v}</div>`).join('');
+  refreshCarousel(s);
   save();
 }
 async function svgToCanvas(svg, W, H){
@@ -1063,7 +1084,7 @@ function render(){
     const needPhoto = !s.assetFile && !s.photo;
     body = `<div class="studio">
       <div class="visual">
-        <div class="frame" id="frame" style="aspect-ratio:${tplSize(effTemplate(s)).join('/')}">${svgFor(s)}</div>
+        ${s.carousel ? carouselViewer(s) : `<div class="frame" id="frame" style="aspect-ratio:${tplSize(effTemplate(s)).join('/')}">${svgFor(s)}</div>`}
         ${s.status!=='valide' ? visualFields(s) : ''}
         ${carouselBlock(s)}
         ${s.status!=='valide' ? `
