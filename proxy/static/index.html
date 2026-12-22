@@ -724,7 +724,7 @@ function assetUrl(f){ const a = assetMeta(f); return a ? a.url : ''; }
 // ================================================================ prompts
 function systemPrompt(){
   let s = `Tu es le rédacteur LinkedIn de THAÏS, groupe marocain de Facility & Property Management (B2B, Casablanca ; Maroc et Afrique francophone). Ton : professionnel, concret, fier sans emphase. Tu réponds UNIQUEMENT en JSON valide, sans texte autour.\n\n${BRAND_VOICE_EXAMPLES}`;
-  if(SOURCES.patterns) s += `\n\nPatterns éditoriaux à appliquer :\n${SOURCES.patterns}`;
+  if(SOURCES.patterns) s += `\n\nIdées de formats repérées par la veille (chez THAÏS ou ses concurrents). Utilise-en une seulement si le sujet s'y prête, sans JAMAIS inventer un événement, une personne, un prénom, un témoignage ou une citation qui n'existe pas : si l'idée suppose un fait réel (une journée d'immersion, un film d'équipe…), formule-la comme une question ou une proposition, pas comme un fait.\n${SOURCES.patterns}`;
   if(SOURCES.antipatterns) s += `\n\nÀ éviter absolument :\n${SOURCES.antipatterns}`;
   if(REFS.length) s += `\n\nRÈGLE ABSOLUE : ne présente jamais un site, un bâtiment ou un client comme géré par THAÏS s'il ne figure pas dans cette liste officielle de références : ${REFS.map(r=>r.nom).join(' ; ')}.`;
   return s;
@@ -800,7 +800,7 @@ async function ensureImagePrompt(s){
 async function writeContent(s){
   s.structure = pickStructure(s);
   const st = STRUCTURES[s.structure];
-  const imgField = s.assetFile ? '' : `, "imagen_prompt":"${imagePromptRule(s.cluster)}${SOURCES.visualPatterns ? ' ; applique ces règles visuelles : '+SOURCES.visualPatterns.replace(/\n/g,' ').replace(/"/g,"'") : ''}"`;
+  const imgField = s.assetFile ? '' : `, "imagen_prompt":"${imagePromptRule(s.cluster)}${SOURCES.visualPatterns ? ' ; inspire-toi seulement de ce qui concerne la photo elle-même (sujet, cadrage, lumière) dans ces règles, en ignorant tout ce qui touche au texte, à la typographie, aux numéros ou aux aplats de couleur : '+SOURCES.visualPatterns.replace(/\n/g,' ').replace(/"/g,"'") : ''}"`;
   const j = await claude(systemPrompt(), `${contextBlock(s)}
 
 Angle retenu : ${s.angle.angle}${s.angle.faits ? `\nFaits vérifiés à utiliser (n'en invente aucun autre) : ${s.angle.faits}` : ''}

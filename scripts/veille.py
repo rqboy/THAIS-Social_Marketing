@@ -269,7 +269,10 @@ def main():
     if res.get("sources_nouvelles"):
         lines += ["## Sources proposées (à valider dans sources.md)", *[f"- {s.get('nom')} : {s.get('url')} — {s.get('usage')}" for s in res["sources_nouvelles"]], ""]
     report = "\n".join(lines)
-    (rep_dir / f"{TODAY.isoformat()}_{MODE}.md").write_text(report, encoding="utf-8")
+    rep = rep_dir / f"{TODAY.isoformat()}_{MODE}.md"
+    if rep.exists():  # plusieurs veilles du même type le même jour : on garde chaque rapport
+        rep = rep_dir / f"{TODAY.isoformat()}_{MODE}_{dt.datetime.now().strftime('%Hh%M')}.md"
+    rep.write_text(report, encoding="utf-8")
     with open(ROOT / "veille_resume.md", "a", encoding="utf-8") as f:
         f.write(report + "\n\n---\n\n")
     print(report)
