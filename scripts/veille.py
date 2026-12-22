@@ -76,11 +76,20 @@ Pour chaque événement, propose un angle qui le relie de façon juste et sobre 
     "visuels": dict(
         semaines=8, focus="analyse des visuels LinkedIn du secteur",
         mission="""Analyse les visuels publiés sur LinkedIn et sur les sites des acteurs du Property & Facility Management et des marques B2B réputées pour leur identité visuelle : cadrages photo, place de l'humain, traitement des couleurs, typographie des titres sur image, carrousels, infographies. Formule jusqu'à 3 patterns visuels concrets et applicables par THAÏS (charte : crimson #9B1B5A, Montserrat), et jusqu'à 5 patterns de contenu sur la relation texte/visuel."""),
+    "concurrents": dict(
+        semaines=8, focus="ce qui se fait d'original chez les concurrents", model="claude-opus-5-6",
+        mission="""Cherche ce qui se fait d'ORIGINAL sur LinkedIn (et sur leurs sites quand LinkedIn n'est pas lisible) chez :
+- les concurrents directs de THAÏS au Maroc et en Afrique francophone (sociétés de Facility Management, multiservices, maintenance multitechnique, property management, syndic : trouve-les par la recherche web) ;
+- les acteurs comparables ailleurs (ISS, Sodexo, CBRE, JLL, Atalian, Onet, Engie, Veolia, Mitie, Cushman & Wakefield, etc.).
+Ignore le banal (posts de vœux, annonces de contrat sans mise en scène). Retiens 6 à 10 exemples vraiment originaux par leur format (carrousel, vidéo courte, série récurrente, coulisses, témoignage, avant/après, quiz, données), leur visuel ou leur angle. Pour chacun : l'acteur, le format, ce qui le rend original, l'URL la plus précise possible (post, page ou article), si tu as pu vérifier l'exemple toi-même sur la page (verifie: true) ou seulement par une source indirecte (false), et ce que THAÏS pourrait en reprendre concrètement.
+Déduis-en jusqu'à 5 patterns de contenu et 3 patterns visuels applicables par THAÏS (charte crimson #9B1B5A, Montserrat). Laisse les événements vides."""),
 }
 MODE = os.environ.get("VEILLE_MODE", "standard")
 if MODE not in MODES:
     raise SystemExit(f"Mode inconnu : {MODE} (choix : {', '.join(MODES)})")
 CFG = MODES[MODE]
+if CFG.get("model") and not os.environ.get("VEILLE_MODEL"):
+    MODELS.insert(0, CFG["model"])
 
 USER = f"""Date du jour : {TODAY.isoformat()}. Type de veille : {CFG["focus"]}.
 
@@ -106,7 +115,8 @@ Réponds avec cet objet JSON :
  "patterns_visuels":["règle applicable sur les visuels, max 3"],
  "evenements":[{{"date":"AAAA-MM-JJ","evenement":"...","categorie":"nationale|religieuse|journée mondiale|économique|culturelle|sport","angle":"angle possible pour THAÏS","source":"URL"}}],
  "sujets":[{{"titre":"...","pourquoi":"intérêt pour un post THAÏS","source":"URL"}}],
- "sources_nouvelles":[{{"nom":"...","url":"...","usage":"..."}}]}}"""
+ "sources_nouvelles":[{{"nom":"...","url":"...","usage":"..."}}],
+ "exemples":[{{"acteur":"...","format":"...","original":"ce qui le rend original","url":"URL","verifie":true,"a_reprendre":"ce que THAÏS peut en reprendre"}}]}}"""
 
 
 def call_claude():
@@ -117,7 +127,7 @@ def call_claude():
         try:
             for _ in range(4):  # la recherche web peut demander plusieurs tours (stop_reason = pause_turn)
                 body = json.dumps({
-                    "model": model, "max_tokens": 16000 if MODE == "annuel" else 8000, "system": SYSTEM, "messages": messages,
+                    "model": model, "max_tokens": 16000 if MODE in ("annuel", "concurrents") else 8000, "system": SYSTEM, "messages": messages,
                     "tools": [{"type": "web_search_20260318", "name": "web_search", "max_uses": 25 if MODE == "annuel" else 12}],
                 }).encode()
                 req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, headers={
@@ -244,6 +254,8 @@ def main():
         lines += ["## Nouveaux patterns de contenu", *[f"- {p}" for p in res["patterns_contenu"][:5]], ""]
     if res.get("patterns_visuels"):
         lines += ["## Nouveaux patterns visuels", *[f"- {p}" for p in res["patterns_visuels"][:3]], ""]
+    if res.get("exemples"):
+        lines += ["## Exemples originaux repérés", *[f"- **{e.get('acteur')}** ({e.get('format')}) : {e.get('original')} → à reprendre : {e.get('a_reprendre')} — {e.get('url')} {'(vérifié)' if e.get('verifie') else '(non vérifié directement)'}" for e in res["exemples"]], ""]
     if res.get("evenements"):
         lines += ["## Temps forts à venir", *[f"- {e.get('date')} — {e.get('evenement')} : {e.get('angle')} ({e.get('source')})" for e in res["evenements"]], ""]
     if res.get("sujets"):

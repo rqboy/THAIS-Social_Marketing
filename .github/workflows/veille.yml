@@ -15,6 +15,7 @@ on:
           - annuel
           - pratiques
           - visuels
+          - concurrents
 
 permissions:
   contents: write
