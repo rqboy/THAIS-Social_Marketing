@@ -532,7 +532,7 @@ function checkPost(s){
   const out = [];
   const files = copy.match(/\b[\w-]+\.(jpe?g|png|webp|gif)\b/gi) || [];
   const fileBase = s.assetFile ? s.assetFile.replace(/\.[^.]+$/,'').toLowerCase() : '';
-  const ids = copy.match(/\b(?=[\w]*\d)(?=[\w]*[A-Z])(?=[\w]*[a-z])[A-Za-z\d]{5,}\b/g) || [];
+  const ids = copy.replace(/#[\p{L}\d_]+/gu,'').match(/\b(?=[\w]*\d)(?=[\w]*[A-Z])(?=[\w]*[a-z])[A-Za-z\d]{5,}\b/g) || [];
   if(ids.length) out.push(`Identifiant technique dans le texte (${ids.slice(0,2).join(', ')}) : probablement un nom de fichier.`);
   if(files.length || (fileBase && fileBase.length>3 && low.includes(fileBase))) out.push("Le texte contient un nom de fichier : à retirer.");
   const known = [s.angle?.faits||'', JSON.stringify(refOf(s.assetFile)||{})].join(' ');
