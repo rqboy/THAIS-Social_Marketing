@@ -98,6 +98,11 @@
   .vf span{display:block;font-size:.74rem;font-weight:600;color:var(--muted);margin-bottom:3px}
   .vf input,.vf textarea{width:100%;border:1.5px solid var(--line);border-radius:6px;padding:7px 10px;font-size:.84rem;font-family:inherit;resize:vertical}
   .vf input:focus,.vf textarea:focus{border-color:var(--crimson);outline:none}
+  .carousel{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+  .carousel-h{font-size:.8rem;font-weight:700;color:var(--muted);margin-bottom:8px}
+  .strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
+  .strip .page{flex:0 0 132px;aspect-ratio:4/5;border-radius:4px;overflow:hidden;border:1px solid var(--line)}
+  .strip .page svg{width:100%;height:100%;display:block}
   .validated{display:flex;align-items:center;gap:10px;color:var(--ok);font-weight:700;margin-top:16px}
 </style>
 </head>
@@ -443,6 +448,40 @@ function tplDiagonale(p, i, href) {
     `<linearGradient id="dgt${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${V2.INK}" stop-opacity="0.6"/><stop offset="1" stop-color="${V2.INK}" stop-opacity="0"/></linearGradient><clipPath id="dg${i}"><polygon points="0,0 ${V2.W},0 ${V2.W},${cut + 20} 0,${cut - 120}"/></clipPath>`);
 }
 
+
+// ===== Carrousel (document PDF LinkedIn, pages 1080×1350) =====
+function tplSlide(sl, n, total) {
+  const x = 90, maxWidth = V2.W - 180;
+  const title = fitTextBlock(sl.titre, { maxWidth, startSize: 76, minSize: 48, maxLines: 4, weight: 800 });
+  const body = fitTextBlock(sl.texte, { maxWidth, startSize: 40, minSize: 28, maxLines: 9, weight: 500 });
+  const tLH = title.fontSize * 1.08, bLH = body.fontSize * 1.38;
+  const blockH = title.lines.length * tLH + 50 + body.lines.length * bLH;
+  const top = Math.max(330, Math.round((V2.H - blockH) / 2) + 40);
+  const { svg: tSvg } = textBlockSvg(title.lines, x, top + title.fontSize * 0.86, title.fontSize, { weight: 800, fill: V2.INK, spacing: -1.5, lineHeightRatio: 1.08 });
+  const { svg: bSvg } = textBlockSvg(body.lines, x, top + title.lines.length * tLH + 50 + body.fontSize * 0.9, body.fontSize, { weight: 500, fill: '#4A3A44', spacing: 0, lineHeightRatio: 1.38 });
+  return v2svg(`
+  <rect width="${V2.W}" height="${V2.H}" fill="${V2.PAPER}"/>
+  ${v2Tri(V2.W + 60, V2.H + 30, 640, V2.CRIMSON, 0.06)}
+  <rect x="0" y="0" width="${V2.W}" height="14" fill="${V2.CRIMSON}"/>
+  <text x="${x - 6}" y="250" font-family="Montserrat, sans-serif" font-size="170" font-weight="900" letter-spacing="-6" fill="${V2.CRIMSON}">${String(n).padStart(2, '0')}</text>
+  <rect x="${x}" y="${top - 46}" width="90" height="6" rx="3" fill="${V2.CRIMSON}"/>
+  ${tSvg}${bSvg}
+  ${logoTag(x, V2.H - 86, 160, 'crimson')}
+  <text x="${V2.W - x}" y="${V2.H - 78}" text-anchor="end" font-family="Montserrat, sans-serif" font-size="24" font-weight="700" letter-spacing="2" fill="${V2.CRIMSON}">${n} / ${total}${n < total ? '   →' : ''}</text>`);
+}
+function tplSlideEnd(c) {
+  const x = 90, maxWidth = V2.W - 180;
+  const t = fitTextBlock(c.titre || 'Merci de votre lecture', { maxWidth, startSize: 72, minSize: 46, maxLines: 4, weight: 800 });
+  const b = fitTextBlock(c.texte || '', { maxWidth, startSize: 36, minSize: 26, maxLines: 4, weight: 500 });
+  const { svg: tSvg, height: tH } = textBlockSvg(t.lines, x, 520 + t.fontSize * 0.86, t.fontSize, { weight: 800, fill: '#fff', spacing: -1.5, lineHeightRatio: 1.08 });
+  const { svg: bSvg } = textBlockSvg(b.lines, x, 520 + tH + 40 + b.fontSize * 0.9, b.fontSize, { weight: 500, fill: '#fff', opacity: 0.88, spacing: 0, lineHeightRatio: 1.35 });
+  return v2svg(`
+  <rect width="${V2.W}" height="${V2.H}" fill="${V2.CRIMSON}"/>
+  ${v2Tri(V2.W - 180, V2.H + 10, 560, '#fff', 0.08)}
+  ${logoTag(x, 200, 260)}
+  ${tSvg}${bSvg}
+  <text x="${x}" y="${V2.H - 90}" font-family="Montserrat, sans-serif" font-size="30" font-weight="700" letter-spacing="1" fill="#fff">thais.ma</text>`);
+}
 
 const TEMPLATE_FN = { bleed:tplBleed, split:tplSplit, topcard:tplTopcard, ribbon:tplRibbon, affiche:tplAffiche, cadre:tplCadre, chiffre:tplChiffre, diagonale:tplDiagonale };
 const isV2 = t => ['affiche','cadre','chiffre','diagonale'].includes(t);
@@ -866,14 +905,8 @@ async function exportPng(id){
   try{
     let href = slotHref(s);
     if(href && !href.startsWith('data:')) href = await toDataUrl(href); // une image SVG n'a pas le droit de charger d'URL externe
-    let svg = svgFor(s, href);
-    const fonts = await embeddedFontCss();
-    svg = svg.replace(/<svg([^>]*)>/, `<svg$1><style>${fonts}</style>`);
-    const img = new Image();
-    await new Promise((res,rej)=>{ img.onload=res; img.onerror=()=>rej(new Error('Rendu du visuel impossible')); img.src = 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg); });
     const [W,H] = tplSize(effTemplate(s));
-    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    cv.getContext('2d').drawImage(img,0,0,W,H);
+    const cv = await svgToCanvas(svgFor(s, href), W, H);
     const a = document.createElement('a'); a.download = `thais_${s.cluster}_${(s.content.titre[0]||'post').toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,40)}.png`;
     a.href = cv.toDataURL('image/png'); a.click();
   }catch(e){ errors[id] = 'Export : '+e.message; render(); }
@@ -902,6 +935,94 @@ function editVisual(id, key, val){
   if(fr){ fr.innerHTML = svgFor(s); fr.style.aspectRatio = tplSize(effTemplate(s)).join('/'); }
   save();
 }
+// ---------- carrousel ----------
+function makeCarousel(id){
+  return run(id, async ()=>{
+    const s = slotById(id);
+    const j = await claude(systemPrompt(), `${contextBlock(s)}
+
+Post LinkedIn déjà rédigé :
+${s.content.copy}
+${s.angle?.faits ? `\nFaits vérifiés (n'en invente aucun autre) : ${s.angle.faits}` : ''}
+
+Transforme ce post en carrousel LinkedIn (document PDF que l'on fait défiler). La couverture reprend le visuel existant : écris seulement les pages suivantes.
+- 4 à 6 pages de contenu. Chaque page : un titre de 3 à 8 mots et un texte de 15 à 35 mots, concret, qui fait avancer d'une étape. Une idée par page.
+- Puis une page de fin : une phrase de conclusion (titre) et une invitation sobre (texte), par exemple à suivre THAÏS ou à réagir en commentaire${s.cluster==='recrutement' ? ', ou à candidater' : ''}.
+- Aucun chiffre absent des faits vérifiés ou de la fiche du site. Pas d'emoji.
+Réponds : {"slides":[{"titre":"...","texte":"..."}],"fin":{"titre":"...","texte":"..."}}`);
+    if(!Array.isArray(j.slides) || j.slides.length < 2) throw new Error('Carrousel non généré : relancez');
+    s.carousel = { slides: j.slides.slice(0,7).map(x=>({titre:String(x.titre||''), texte:String(x.texte||'')})), fin: { titre:String(j.fin?.titre||''), texte:String(j.fin?.texte||'') } };
+  });
+}
+function carouselSvgs(s, href){
+  const c = s.carousel; const total = c.slides.length + 2;
+  return [svgFor(s, href), ...c.slides.map((sl,k)=>tplSlide(sl, k+2, total)), tplSlideEnd(c.fin)];
+}
+function carouselBlock(s){
+  if(!s.carousel) return '';
+  const svgs = carouselSvgs(s);
+  const edit = s.status==='valide' ? '' : `<details class="vfields"><summary>Modifier les pages du carrousel</summary>
+    ${s.carousel.slides.map((sl,k)=>`<div class="vf"><span>Page ${k+2}</span><input value="${esc(sl.titre)}" oninput="editSlide('${s.id}',${k},'titre',this.value)"><textarea rows="2" oninput="editSlide('${s.id}',${k},'texte',this.value)">${esc(sl.texte)}</textarea></div>`).join('')}
+    <div class="vf"><span>Page de fin</span><input value="${esc(s.carousel.fin.titre)}" oninput="editSlide('${s.id}',-1,'titre',this.value)"><textarea rows="2" oninput="editSlide('${s.id}',-1,'texte',this.value)">${esc(s.carousel.fin.texte)}</textarea></div>
+  </details>`;
+  return `<div class="carousel"><div class="carousel-h">Carrousel : ${svgs.length} pages</div>
+    <div class="strip" id="strip">${svgs.map(v=>`<div class="page">${v}</div>`).join('')}</div>
+    ${edit}
+    <div class="row"><button class="btn" onclick="exportPdf('${s.id}')">Télécharger le carrousel (PDF)</button>${s.status==='valide'?'':`<button class="btn quiet" onclick="makeCarousel('${s.id}')" ${busy[s.id]?'disabled':''}>Refaire le carrousel</button><button class="btn quiet" onclick="slotById('${s.id}').carousel=null;save();render()">Retirer</button>`}</div>
+    <div class="note">Sur LinkedIn : « Ajouter un document », puis choisissez ce PDF.</div></div>`;
+}
+function editSlide(id, k, key, val){
+  const s = slotById(id);
+  (k<0 ? s.carousel.fin : s.carousel.slides[k])[key] = val;
+  const st = document.getElementById('strip');
+  if(st) st.innerHTML = carouselSvgs(s).map(v=>`<div class="page">${v}</div>`).join('');
+  save();
+}
+async function svgToCanvas(svg, W, H){
+  const fonts = await embeddedFontCss();
+  svg = svg.replace(/<svg([^>]*)>/, `<svg$1><style>${fonts}</style>`);
+  const img = new Image();
+  await new Promise((res,rej)=>{ img.onload=res; img.onerror=()=>rej(new Error('Rendu du visuel impossible')); img.src = 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg); });
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  cv.getContext('2d').drawImage(img,0,0,W,H);
+  return cv;
+}
+// PDF minimal : une image JPEG pleine page par page, sans bibliothèque externe
+function jpegPdf(pages, W, H){
+  const enc = new TextEncoder(); const chunks = []; const offsets = []; let len = 0;
+  const push = d => { const b = typeof d==='string' ? enc.encode(d) : d; chunks.push(b); len += b.length; };
+  const obj = (n, body) => { offsets[n] = len; push(`${n} 0 obj\n`); body(); push('\nendobj\n'); };
+  const n = pages.length, pw = W*0.75, ph = H*0.75;
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  obj(1, ()=>push('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, ()=>push(`<< /Type /Pages /Count ${n} /Kids [${pages.map((_,i)=>`${3+i*3} 0 R`).join(' ')}] >>`));
+  pages.forEach((jpg,i)=>{
+    const pg = 3+i*3, im = pg+1, ct = pg+2, cs = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
+    obj(pg, ()=>push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${ct} 0 R >>`));
+    obj(im, ()=>{ push(`<< /Type /XObject /Subtype /Image /Width ${W} /Height ${H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`); push(jpg); push('\nendstream'); });
+    obj(ct, ()=>push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+  });
+  const xref = len, total = 3+n*3;
+  push(`xref\n0 ${total}\n0000000000 65535 f \n` + offsets.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join(''));
+  push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(chunks, {type:'application/pdf'});
+}
+async function exportPdf(id){
+  const s = slotById(id);
+  try{
+    let href = slotHref(s);
+    if(href && !href.startsWith('data:')) href = await toDataUrl(href);
+    const pages = [];
+    for(const svg of carouselSvgs(s, href)){
+      const cv = await svgToCanvas(svg, V2.W, V2.H);
+      const b64 = cv.toDataURL('image/jpeg', 0.9).split(',')[1];
+      pages.push(Uint8Array.from(atob(b64), ch=>ch.charCodeAt(0)));
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(jpegPdf(pages, V2.W, V2.H));
+    a.download = `thais_carrousel_${(s.content.titre[0]||'post').toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,40)}.pdf`; a.click();
+  }catch(e){ errors[id] = 'Export du carrousel : '+e.message; render(); }
+}
+
 // Rédige d'un coup tous les posts de la semaine avec leur premier angle (2 à la fois)
 async function writeAll(){
   if(!week) return;
@@ -944,9 +1065,10 @@ function render(){
       <div class="visual">
         <div class="frame" id="frame" style="aspect-ratio:${tplSize(effTemplate(s)).join('/')}">${svgFor(s)}</div>
         ${s.status!=='valide' ? visualFields(s) : ''}
+        ${carouselBlock(s)}
         ${s.status!=='valide' ? `
         <div class="tool"><input id="adjV" placeholder="Modifier le visuel : vue de nuit, plan plus serré${s.cluster==='actifs'?', un autre site…':', ambiance chantier…'}" onkeydown="if(event.key==='Enter')adjustVisual('${s.id}')"><button class="btn" onclick="adjustVisual('${s.id}')" ${busy[s.id]?'disabled':''}>Appliquer</button></div>
-        <div class="row"><button class="btn quiet" onclick="nextLayout('${s.id}')">Autre mise en page</button>${needPhoto?`<button class="btn quiet" onclick="regenPhoto('${s.id}')">Générer la photo</button>`:''}</div>` : ''}
+        <div class="row"><button class="btn quiet" onclick="nextLayout('${s.id}')">Autre mise en page</button>${s.carousel?'':`<button class="btn quiet" onclick="makeCarousel('${s.id}')" ${busy[s.id]?'disabled':''}>Créer un carrousel</button>`}${needPhoto?`<button class="btn quiet" onclick="regenPhoto('${s.id}')">Générer la photo</button>`:''}</div>` : ''}
         ${needPhoto && !busy[s.id] && !errors[s.id] ? `<div class="note">Pas encore d'image pour ce post : cliquez sur « Générer la photo ».</div>` : ''}
       </div>
       <div class="text">
