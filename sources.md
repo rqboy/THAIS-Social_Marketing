@@ -60,10 +60,28 @@ Statut des entrées : `[validé]` = confirmé par Hamza · `[à vérifier]` = pr
 
 > Extraits de l'analyse des posts collés par Hamza. Chaque pattern : ce qui marche, pourquoi, comment l'appliquer.
 
-- *(vide — à remplir à partir des premiers posts analysés)*
+- Série numérotée : annoncer 4 ou 5 épisodes sur un seul thème, avec le même titre et la même ouverture à chaque fois (inspiré d'Onet et de Cosyndic) (veille 2026-12-22)
+- Regard extérieur : faire poser les questions par un stagiaire, un client ou un nouvel arrivant plutôt que par l'entreprise (inspiré d'ENGIE Home Services) (veille 2026-12-22)
+- Devinette métier : montrer un outil, un bruit ou un geste, demander de quel métier il s'agit, puis donner la réponse en commentaire ou dans le post suivant (inspiré d'ENGIE et Gotaga) (veille 2026-12-22)
+- Lieu inaccessible : raconter une intervention là où l'occupant ne va jamais (toiture, gaine, local technique) en précisant la contrainte et la solution (inspiré d'Atalian et d'Elengy) (veille 2026-12-22)
+- Une question d'occupant par post : partir d'une situation concrète et y répondre sans jargon en moins d'une minute (inspiré des capsules ENGIE Solutions) (veille 2026-12-22)
+
+## PATTERNS VISUELS (injectés dans les prompts d'image)
+
+- Gabarit de série fixe : bandeau crimson #9B1B5A, numéro d'épisode en grand et titre court en Montserrat Bold, au même endroit sur chaque visuel (veille 2026-12-22)
+- Photo réelle d'un geste ou d'un équipement en gros plan, avec un seul mot ou une seule question en Montserrat sur un aplat crimson ; pas de photo de banque d'images (veille 2026-12-22)
+- Carrousel devinette en 3 vues : détail recadré, indice sur fond crimson, puis plan large avec le métier et le prénom du technicien, avec son accord (veille 2026-12-22)
 
 ## ANTI-PATTERNS (à éviter)
 
 - Superlatifs vides ("leader", "excellence", "inégalé") sans preuve chiffrée
 - Mention du nom de la thématique dans le visuel ("Éducation FM", "Actif géré")
 - Associer une thématique à un jour de la semaine
+
+## SOURCES PROPOSÉES PAR L'AGENT (à valider)
+
+| Nom | URL | Usage | Statut |
+|---|---|---|---|
+| Elantec Facilities | https://elantec-facilities.com/services/ | Concurrent marocain basé à Tanger, en facility management et maintenance : suivre son offre et son discours. | [à vérifier] (veille 2026-12-22) |
+| Syndicconnect.ma | https://ma.linkedin.com/company/syndicconnect-ma | Page LinkedIn d'un logiciel marocain de copropriété : repérer les sujets syndic. | [à vérifier] (veille 2026-12-22) |
+| Cosyndic | https://cosyndic.com/ | Suivre la pédagogie en épisodes sur la copropriété au Maroc. | [à vérifier] (veille 2026-12-22) |
