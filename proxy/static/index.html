@@ -521,7 +521,15 @@ function save(){
   try{ localStorage.setItem(STORE, JSON.stringify({ week: week && {...week, slots: week.slots.map(s=>({...s, photo:null}))}, selected })); }catch(e){}
 }
 function load(){
-  try{ const s = JSON.parse(localStorage.getItem(STORE)||'null'); if(s && s.week){ week = s.week; selected = s.selected||0; } }catch(e){}
+  try{ const s = JSON.parse(localStorage.getItem(STORE)||'null'); if(s && s.week){ week = s.week; selected = s.selected||0; dedupeWeek(); } }catch(e){}
+}
+// Semaines préparées avant le passage à 4 posts : ne garder qu'un post par thématique (le plus avancé)
+function dedupeWeek(){
+  const rank = {valide:3, redige:2, angles:1, vide:0};
+  const best = {};
+  week.slots.forEach(s=>{ const b = best[s.cluster]; if(!b || (rank[s.status]||0) > (rank[b.status]||0)) best[s.cluster] = s; });
+  const keep = week.slots.filter(s=>best[s.cluster]===s);
+  if(keep.length !== week.slots.length){ week.slots = keep; selected = Math.min(selected, keep.length-1); save(); }
 }
 
 // ================================================================ API
