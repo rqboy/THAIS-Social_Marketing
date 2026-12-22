@@ -65,12 +65,19 @@ Statut des entrées : `[validé]` = confirmé par Hamza · `[à vérifier]` = pr
 - Devinette métier : montrer un outil, un bruit ou un geste, demander de quel métier il s'agit, puis donner la réponse en commentaire ou dans le post suivant (inspiré d'ENGIE et Gotaga) (veille 2026-12-22)
 - Lieu inaccessible : raconter une intervention là où l'occupant ne va jamais (toiture, gaine, local technique) en précisant la contrainte et la solution (inspiré d'Atalian et d'Elengy) (veille 2026-12-22)
 - Une question d'occupant par post : partir d'une situation concrète et y répondre sans jargon en moins d'une minute (inspiré des capsules ENGIE Solutions) (veille 2026-12-22)
+- Échange de métier : un collaborateur du siège passe une journée avec un technicien, puis raconte ce qu'il a raté, ce qu'il a compris et ce qu'il changera dans son propre travail (inspiré de Derichebourg Multiservices) (veille 2026-12-22)
+- Idée reçue contre réalité du terrain : une seule croyance par post, corrigée par un technicien ou un gestionnaire avec un cas réel, sans liste de cinq mythes (inspiré de TCFM) (veille 2026-12-22)
+- L'outil indispensable : poser à chaque métier la même question, « de quel outil ne pourriez-vous pas vous passer ? », et construire le post sur la réponse et une anecdote (inspiré de Cushman & Wakefield) (veille 2026-12-22)
+- Film fait par l'équipe : confier le scénario et le tournage au téléphone à une équipe de site, le siège ne relisant que la sécurité, la confidentialité du client et le droit à l'image (inspiré d'équipes de Derichebourg Multiservices) (veille 2026-12-22)
+- Un métier par mois : réserver une date fixe à un métier peu connu du groupe, par exemple gestionnaire locatif, frigoriste ou gestionnaire de copropriété, avec une personne nommée et un geste précis (inspiré de Sodexo France) (veille 2026-12-22)
 
 ## PATTERNS VISUELS (injectés dans les prompts d'image)
-
 - Gabarit de série fixe : bandeau crimson #9B1B5A, numéro d'épisode en grand et titre court en Montserrat Bold, au même endroit sur chaque visuel (veille 2026-12-22)
 - Photo réelle d'un geste ou d'un équipement en gros plan, avec un seul mot ou une seule question en Montserrat sur un aplat crimson ; pas de photo de banque d'images (veille 2026-12-22)
 - Carrousel devinette en 3 vues : détail recadré, indice sur fond crimson, puis plan large avec le métier et le prénom du technicien, avec son accord (veille 2026-12-22)
+- Diptyque « On croit que / En réalité » : à gauche, l'idée reçue en Montserrat sur aplat crimson #9B1B5A ; à droite, la photo réelle du site ou du geste qui la corrige (veille 2026-12-22)
+- Portrait avec outil : la personne tient l'outil qu'elle a choisi, cadrage à la taille sur son lieu de travail, prénom et métier en Montserrat Bold, une phrase d'elle sur un filet crimson (veille 2026-12-22)
+- Immeuble en coupe : une illustration simple du bâtiment en gris, où seule la zone du métier présenté est colorée en crimson #9B1B5A ; le même dessin sert ensuite pour tous les métiers (veille 2026-12-22)
 
 ## ANTI-PATTERNS (à éviter)
 
@@ -85,3 +92,6 @@ Statut des entrées : `[validé]` = confirmé par Hamza · `[à vérifier]` = pr
 | Elantec Facilities | https://elantec-facilities.com/services/ | Concurrent marocain basé à Tanger, en facility management et maintenance : suivre son offre et son discours. | [à vérifier] (veille 2026-12-22) |
 | Syndicconnect.ma | https://ma.linkedin.com/company/syndicconnect-ma | Page LinkedIn d'un logiciel marocain de copropriété : repérer les sujets syndic. | [à vérifier] (veille 2026-12-22) |
 | Cosyndic | https://cosyndic.com/ | Suivre la pédagogie en épisodes sur la copropriété au Maroc. | [à vérifier] (veille 2026-12-22) |
+| Derichebourg Multiservices, actualités | https://www.derichebourg-multiservices.com/fr/nos-actualites/emploi/decouvrir-son-futur-metier-grace-vis-mon-job | Suivre les initiatives internes transformées en contenu, comme l'échange de métiers. | [à vérifier] (veille 2026-12-22) |
+| TCFM | https://www.tcfm.co.uk/facilities-management-myths-cleaning-security/ | Repérer des idées reçues sur le Facility Management à adapter au contexte marocain. | [à vérifier] (veille 2026-12-22) |
+| Cushman & Wakefield Australie, Insights | https://www.cushmanwakefield.com/en/australia/insights/a-day-in-the-life-of-a-facility-manager | Trouver des questions d'entretien pour les portraits de responsables de site. | [à vérifier] (veille 2026-12-22) |
