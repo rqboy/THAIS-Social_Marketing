@@ -81,7 +81,7 @@ Pour chaque événement, propose un angle qui le relie de façon juste et sobre 
         mission="""Cherche ce qui se fait d'ORIGINAL sur LinkedIn (et sur leurs sites quand LinkedIn n'est pas lisible) chez :
 - les concurrents directs de THAÏS au Maroc et en Afrique francophone (sociétés de Facility Management, multiservices, maintenance multitechnique, property management, syndic : trouve-les par la recherche web) ;
 - les acteurs comparables ailleurs (ISS, Sodexo, CBRE, JLL, Atalian, Onet, Engie, Veolia, Mitie, Cushman & Wakefield, etc.).
-Ignore le banal (posts de vœux, annonces de contrat sans mise en scène). Retiens 6 à 10 exemples vraiment originaux par leur format (carrousel, vidéo courte, série récurrente, coulisses, témoignage, avant/après, quiz, données), leur visuel ou leur angle. Pour chacun : l'acteur, le format, ce qui le rend original, l'URL la plus précise possible (post, page ou article), si tu as pu vérifier l'exemple toi-même sur la page (verifie: true) ou seulement par une source indirecte (false), et ce que THAÏS pourrait en reprendre concrètement.
+Ignore le banal (posts de vœux, annonces de contrat sans mise en scène). Retiens 6 à 10 exemples vraiment originaux par leur format (carrousel, vidéo courte, série récurrente, coulisses, témoignage, avant/après, quiz, données), leur visuel ou leur angle. Pour chacun : l'acteur, le format, ce qui le rend original, l'URL la plus précise possible (post, page ou article), si tu as pu vérifier (ouvre la page avec web_fetch ; LinkedIn est souvent illisible, cherche alors un article ou une page qui montre l'exemple) l'exemple toi-même sur la page (verifie: true) ou seulement par une source indirecte (false), et ce que THAÏS pourrait en reprendre concrètement.
 Déduis-en jusqu'à 5 patterns de contenu et 3 patterns visuels applicables par THAÏS (charte crimson #9B1B5A, Montserrat). Laisse les événements vides."""),
 }
 MODE = os.environ.get("VEILLE_MODE", "standard")
@@ -120,6 +120,11 @@ Réponds avec cet objet JSON :
  "exemples":[{{"acteur":"...","format":"...","original":"ce qui le rend original","url":"URL","verifie":true,"a_reprendre":"ce que THAÏS peut en reprendre"}}]}}"""
 
 
+TOOLS = [{"type": "web_search_20260318", "name": "web_search", "max_uses": {"annuel": 25, "concurrents": 30}.get(MODE, 12)}]
+if MODE == "concurrents":  # ouvrir les pages trouvées pour vérifier les exemples
+    TOOLS.append({"type": "web_fetch_20260318", "name": "web_fetch", "max_uses": 15})
+
+
 def call_claude():
     key = os.environ["ANTHROPIC_API_KEY"]
     last_err = None
@@ -129,7 +134,7 @@ def call_claude():
             for _ in range(4):  # la recherche web peut demander plusieurs tours (stop_reason = pause_turn)
                 body = json.dumps({
                     "model": model, "max_tokens": 16000 if MODE in ("annuel", "concurrents") else 8000, "system": SYSTEM, "messages": messages,
-                    "tools": [{"type": "web_search_20260318", "name": "web_search", "max_uses": 25 if MODE == "annuel" else 12}],
+                    "tools": TOOLS,
                 }).encode()
                 req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, headers={
                     "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
