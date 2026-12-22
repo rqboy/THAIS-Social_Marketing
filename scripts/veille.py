@@ -120,9 +120,9 @@ Réponds avec cet objet JSON :
  "exemples":[{{"acteur":"...","format":"...","original":"ce qui le rend original","url":"URL","verifie":true,"a_reprendre":"ce que THAÏS peut en reprendre"}}]}}"""
 
 
-TOOLS = [{"type": "web_search_20260318", "name": "web_search", "max_uses": {"annuel": 25, "concurrents": 30}.get(MODE, 12)}]
+TOOLS = [{"type": "web_search_20260318", "name": "web_search", "max_uses": {"annuel": 25, "concurrents": 20}.get(MODE, 12)}]
 if MODE == "concurrents":  # ouvrir les pages trouvées pour vérifier les exemples
-    TOOLS.append({"type": "web_fetch_20260318", "name": "web_fetch", "max_uses": 15})
+    TOOLS.append({"type": "web_fetch_20260318", "name": "web_fetch", "max_uses": 10})
 
 
 def call_claude():
@@ -131,14 +131,14 @@ def call_claude():
     for model in MODELS:
         messages = [{"role": "user", "content": USER}]
         try:
-            for _ in range(4):  # la recherche web peut demander plusieurs tours (stop_reason = pause_turn)
+            for _ in range(8):  # la recherche web peut demander plusieurs tours (stop_reason = pause_turn)
                 body = json.dumps({
                     "model": model, "max_tokens": 16000 if MODE in ("annuel", "concurrents") else 8000, "system": SYSTEM, "messages": messages,
                     "tools": TOOLS,
                 }).encode()
                 req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, headers={
                     "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
-                with urllib.request.urlopen(req, timeout=600) as r:
+                with urllib.request.urlopen(req, timeout=1500) as r:
                     data = json.load(r)
                 if data.get("stop_reason") == "pause_turn":
                     messages = [messages[0], {"role": "assistant", "content": data["content"]}]
