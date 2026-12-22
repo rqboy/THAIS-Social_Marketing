@@ -51,7 +51,8 @@ SYSTEM = (
 )
 
 CATEGORIES_EVENEMENTS = """- fêtes nationales marocaines (Manifeste de l'Indépendance, Fête du Trône, Révolution du Roi et du Peuple, Fête de la Jeunesse, Marche Verte, Fête de l'Indépendance, etc.) ;
-- fêtes religieuses et culturelles (Aïd al-Fitr, Aïd al-Adha, Nouvel An hégirien, Aïd al-Mawlid, Nouvel An amazigh Yennayer, Ramadan) ; pour les dates lunaires, indique qu'elles sont estimées ;
+- fêtes religieuses (Aïd al-Fitr, Aïd al-Adha, Nouvel An hégirien, Aïd al-Mawlid, Ramadan) ; pour les dates lunaires, indique qu'elles sont estimées ;
+- ne retiens que les temps forts que les grands groupes marocains (OCP, Maroc Telecom, Attijariwafa bank, Bank of Africa, CDG, ONCF, Marjane, Royal Air Maroc…) marquent réellement sur LinkedIn, en vérifiant ce qu'ils ont publié à la même date l'an dernier ; jamais Yennayer ;
 - journées mondiales liées aux métiers de THAÏS (eau, énergie, environnement, sécurité et santé au travail, femmes, propreté, accessibilité, World FM Day) ;
 - grands rendez-vous économiques, immobiliers, BTP, hôtellerie et FM au Maroc et en Afrique (salons, forums, Africa Investment Forum…) ;
 - événements culturels majeurs au Maroc ;

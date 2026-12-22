@@ -84,6 +84,9 @@ Statut des entrées : `[validé]` = confirmé par Hamza · `[à vérifier]` = pr
 - Superlatifs vides ("leader", "excellence", "inégalé") sans preuve chiffrée
 - Mention du nom de la thématique dans le visuel ("Éducation FM", "Actif géré")
 - Associer une thématique à un jour de la semaine
+- Yennayer : jamais (décision de Hamza)
+- Pour un Actif : ni adresse du client, ni date de démarrage, ni ton pédagogique (« qui appeler quand… ») ; parler du périmètre de THAÏS sur le site
+- Publier un post d'événement avant ou après le jour J
 
 ## SOURCES PROPOSÉES PAR L'AGENT (à valider)
 

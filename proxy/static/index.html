@@ -108,6 +108,8 @@
   .cnav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;border:none;background:rgba(255,255,255,.92);color:var(--crimson);font-size:1.6rem;font-weight:700;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.25)}
   .cnav.prev{left:10px} .cnav.next{right:10px}
   .ccount{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:rgba(28,11,20,.75);color:#fff;font-size:.78rem;font-weight:700;padding:3px 10px;border-radius:12px}
+  .angle .pub{display:block;margin-top:6px;color:var(--crimson);font-weight:700;font-size:.8rem}
+  .pubdate{background:#F6E8EF;color:var(--crimson-deep);border-radius:6px;padding:9px 12px;font-weight:700;font-size:.86rem;margin:0 0 16px}
   .validated{display:flex;align-items:center;gap:10px;color:var(--ok);font-weight:700;margin-top:16px}
 </style>
 </head>
@@ -136,9 +138,9 @@ const LOGO_RATIO = 548/154;
 
 // ================================================================ référentiels
 const CLUSTERS = {
-  actualites:  { label:'Actualités', voice:"Ton fédérateur et sobre. Temps fort réel de l'année au Maroc : fête nationale (Fête du Trône, Marche Verte, Indépendance…), fête religieuse ou culturelle (Aïd, Ramadan, Yennayer), journée mondiale liée aux métiers de THAÏS (eau, énergie, sécurité au travail, environnement), grand rendez-vous économique ou immobilier. Le sport n'est qu'un sujet parmi d'autres, rarement. Jamais opportuniste, relié avec justesse aux métiers ou aux valeurs de THAÏS." },
+  actualites:  { label:'Actualités', voice:"Ton fédérateur et sobre. Un temps fort que les grands groupes marocains marquent réellement sur LinkedIn : fête nationale (Fête du Trône, Marche Verte, Indépendance, Manifeste de l'Indépendance…), fête religieuse (Aïd al-Fitr, Aïd al-Adha, Ramadan, Aïd al-Mawlid, Nouvel An hégirien), journée mondiale liée aux métiers de THAÏS, grand rendez-vous économique. Le sport rarement. Jamais Yennayer. Le post est publié le jour J de l'événement et écrit au présent de ce jour. Relié avec justesse aux valeurs ou aux métiers de THAÏS, sans opportunisme." },
   education:   { label:'Éducation FM', voice:"Ton pédagogique et expert. Explique un concept concret du Facility Management, de la maintenance multitechnique, de la GMAO ou de la copropriété. Chiffres uniquement s'ils sont sourcés ; sinon, pas de chiffre." },
-  actifs:      { label:'Actifs THAÏS', voice:"Mise en avant d'un site géré par THAÏS, nommément. Détail concret des prestations sur ce site. Ton fier et rigoureux, jamais générique." },
+  actifs:      { label:'Actifs THAÏS', voice:"Mise en avant d'un site géré par THAÏS, nommément : le périmètre de ce que THAÏS y assure (métiers, prestations, organisation), présenté avec fierté et rigueur. Pas d'angle pédagogique, pas de devinette, pas de question du type « qui appeler quand… » : on montre ce que THAÏS fait sur ce site. Ne cite jamais l'adresse du client, ni la date ou l'année de démarrage, ni la durée du contrat." },
   recrutement: { label:'Recrutement', voice:"Marque employeur. Métier précis, compétences, ou culture d'entreprise vécue sur le terrain. Invite clairement à candidater." }
 };
 const TARGET_MIX = { actifs:.3, education:.3, actualites:.2, recrutement:.2 };
@@ -508,11 +510,12 @@ const STRUCTURES = {
   question:  { label:'Question-réponse', consigne:"Ouvre sur une question que se pose vraiment un décideur ou un gestionnaire, puis réponds-y en 2 ou 3 paragraphes courts. Pas de liste." },
   liste:     { label:'Liste courte', consigne:"Une accroche, puis une liste de 3 à 4 points concrets (tirets simples, pas d'emoji), puis une phrase de conclusion." },
   contraste: { label:'Avant / après', consigne:"Oppose deux situations (sans et avec, avant et après, idée reçue et réalité) en 2 paragraphes courts, puis conclus. Pas d'emoji de liste." },
+  perimetre: { label:'Périmètre du site', consigne:"Présente le site en une phrase, puis le périmètre de ce que THAÏS y assure, regroupé par grands ensembles (technique, services aux occupants, pilotage), et termine sur ce que cela garantit au site. Pas de question, pas de ton pédagogique." },
   court:     { label:'Post très court', consigne:"Trois à cinq phrases au total, percutantes. Pas de liste." },
   coulisses: { label:'Coulisses du métier', consigne:"Montre ce qu'on ne voit pas : ce qui se passe avant, pendant ou après une intervention, du point de vue de l'équipe. Pas de liste." }
 };
 const STRUCTURES_BY_CLUSTER = {
-  actifs:['terrain','coulisses','liste','court'], education:['question','contraste','liste','court'],
+  actifs:['perimetre','liste','coulisses','court'], education:['question','contraste','liste','court'],
   actualites:['court','terrain'], recrutement:['coulisses','question','liste','court']
 };
 function pickStructure(slot){
@@ -545,6 +548,11 @@ function checkPost(s){
   const hook = copy.split('\n').find(l=>l.trim()) || '';
   if(hook.length>140) out.push(`Accroche de ${hook.length} caractères : sous 120, elle reste visible avant « voir plus ».`);
   if(copy.length>1500) out.push(`Texte long (${copy.length} caractères) : visez moins de 1 300.`);
+  if(s.cluster==='actifs'){
+    if(/\b\d{1,4}\s*,?\s*(bd|boulevard|avenue|av\.|rue|route|place)\b|\bangle (bd|boulevard|avenue|rue)\b/i.test(copy)) out.push("Le texte cite l'adresse du site : à retirer.");
+    if(/\b(depuis|dès|en|démarr\w*|lanc\w*)\s+(janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre\s+)?\s*20\d\d\b/i.test(copy)) out.push("Le texte cite la date de démarrage du contrat : à retirer.");
+    if(/\?/.test(copy.split('\n')[0]||'') || /qui (appeler|j'appelle)/i.test(low)) out.push("Ton pédagogique ou question en accroche : pour un Actif, montrez plutôt le périmètre de THAÏS.");
+  }
   const banned = BANNED.filter(w=>low.includes(w));
   if(banned.length) out.push(`Formules creuses : ${banned.join(', ')}.`);
   return out;
@@ -722,13 +730,17 @@ function pickAsset(slot){
 function assetUrl(f){ const a = assetMeta(f); return a ? a.url : ''; }
 
 // ================================================================ prompts
-function systemPrompt(){
+function systemPrompt(slot){
   let s = `Tu es le rédacteur LinkedIn de THAÏS, groupe marocain de Facility & Property Management (B2B, Casablanca ; Maroc et Afrique francophone). Ton : professionnel, concret, fier sans emphase. Tu réponds UNIQUEMENT en JSON valide, sans texte autour.\n\n${BRAND_VOICE_EXAMPLES}`;
-  if(SOURCES.patterns) s += `\n\nIdées de formats repérées par la veille (chez THAÏS ou ses concurrents). Utilise-en une seulement si le sujet s'y prête, sans JAMAIS inventer un événement, une personne, un prénom, un témoignage ou une citation qui n'existe pas : si l'idée suppose un fait réel (une journée d'immersion, un film d'équipe…), formule-la comme une question ou une proposition, pas comme un fait.\n${SOURCES.patterns}`;
+  if(SOURCES.patterns && slot?.cluster!=='actifs') s += `\n\nIdées de formats repérées par la veille (chez THAÏS ou ses concurrents). Utilise-en une seulement si le sujet s'y prête, sans JAMAIS inventer un événement, une personne, un prénom, un témoignage ou une citation qui n'existe pas : si l'idée suppose un fait réel (une journée d'immersion, un film d'équipe…), formule-la comme une question ou une proposition, pas comme un fait.\n${SOURCES.patterns}`;
   if(SOURCES.antipatterns) s += `\n\nÀ éviter absolument :\n${SOURCES.antipatterns}`;
   if(REFS.length) s += `\n\nRÈGLE ABSOLUE : ne présente jamais un site, un bâtiment ou un client comme géré par THAÏS s'il ne figure pas dans cette liste officielle de références : ${REFS.map(r=>r.nom).join(' ; ')}.`;
   return s;
 }
+// Ville seule, sans adresse (Hamza : ne jamais citer l'adresse du client)
+const CITIES = ['Casablanca','Rabat','Salé','Marrakech','Tanger','Agadir','Fès','Meknès','Mohammedia','Kénitra','Oujda','Tétouan','El Jadida','Laâyoune','Dakhla'];
+function refCity(r){ const l = String(r.localisation||''); return CITIES.filter(c=>l.toLowerCase().includes(c.toLowerCase())).join(' & ') || (/^[\p{L}\s&-]+$/u.test(l.trim()) && l.length<40 ? l.trim() : ''); }
+function fmtDate(d){ try{ return new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}); }catch(e){ return d; } }
 function contextBlock(slot){
   const c = CLUSTERS[slot.cluster];
   const recent = recentHistory(90).filter(h=>h.cluster===slot.cluster).slice(-25).map(h=>`- ${h.titre}${h.angle?` (${h.angle})`:''}`).join('\n');
@@ -736,7 +748,7 @@ function contextBlock(slot){
   let t = `Thématique : ${c.label}\nConsigne : ${c.voice}\nDate du jour : ${new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}`;
   if(slot.cluster==='actifs'){
     const r = refOf(slot.assetFile);
-    if(r) t += `\nSite imposé : ${r.nom}${r.client && r.client!==r.nom ? ` (client : ${r.client})` : ''}.\nFiche officielle THAÏS de ce site. N'écris AUCUN fait qui n'y figure pas (pas de surface, de chiffre, de date ni de prestation inventés) :\n${['usage','localisation','etages','metiers','mission','duree','demarrage'].filter(k=>r[k] && String(r[k]).trim()).map(k=>`- ${k} : ${Array.isArray(r[k]) ? r[k].join(', ') : r[k]}`).join('\n')}`;
+    if(r) t += `\nSite imposé : ${r.nom}${r.client && r.client!==r.nom ? ` (client : ${r.client})` : ''}.\nFiche officielle THAÏS de ce site. N'écris AUCUN fait qui n'y figure pas (pas de surface, de chiffre, de date ni de prestation inventés) :\n${['usage','etages','metiers','mission'].filter(k=>r[k] && String(r[k]).trim()).map(k=>`- ${k} : ${Array.isArray(r[k]) ? r[k].join(', ') : r[k]}`).join('\n')}${refCity(r) ? `\n- ville : ${refCity(r)}` : ''}\nN'écris jamais l'adresse, la date ou l'année de démarrage, ni la durée du contrat.`;
   }
   if(PHOTO_CLUSTERS.includes(slot.cluster) && slot.assetFile) t += `\nLe visuel sera une photo réelle d'immeuble (${assetName(slot.assetFile)}) utilisée comme illustration : ne nomme jamais ce bâtiment et ne l'attribue pas à THAÏS.`;
   if(slot.cluster==='actualites' && upcomingEvents(45).length) t += `\nTemps forts vérifiés des 6 prochaines semaines (calendrier éditorial THAÏS) — choisis parmi eux en variant les catégories :\n${upcomingEvents(45).map(e=>`- ${e.date} : ${e.evenement}${e.categorie?` [${e.categorie}]`:''} (angle : ${e.angle}; source : ${e.source})`).join('\n')}`;
@@ -744,7 +756,7 @@ function contextBlock(slot){
     const lastNews = HISTORY.filter(h=>h.cluster==='actualites').slice(-4).map(h=>`${h.titre} ${h.angle||''}`).join(' ');
     if(/foot|lions|match|can |coupe|mondial|sport/i.test(lastNews)) t += `\nUn post sportif a déjà été publié récemment : choisis cette fois un sujet NON sportif.`;
   }
-  if(slot.cluster==='actualites') t += `\nUtilise la recherche web pour trouver UNE actualité marocaine fédératrice récente ou imminente, avec les faits exacts (date, lieu, intitulé officiel).${SOURCES.newsDomains.length?` Sources à privilégier : ${SOURCES.newsDomains.join(', ')}.`:''}`;
+  if(slot.cluster==='actualites') t += `\nUtilise la recherche web pour choisir UN événement dont le jour J tombe dans les 5 prochaines semaines. Méthode : regarde ce que les grands groupes marocains (OCP, Maroc Telecom, Attijariwafa bank, Bank of Africa, CDG, ONCF, Marjane, Royal Air Maroc, Akdital, Addoha…) ont publié sur LinkedIn ou dans la presse à la même période l'an dernier, et ne retiens que les temps forts qu'ils marquent vraiment. Si tu ne peux pas vérifier ce qu'ils ont publié, dis-le dans les faits au lieu d'inventer. Vérifie la date exacte de l'événement cette année ; pour une fête religieuse (date lunaire), indique qu'elle est estimée.${SOURCES.newsDomains.length?` Sources à privilégier : ${SOURCES.newsDomains.join(', ')}.`:''}`;
   if(slot.cluster==='education' && SOURCES.fmDomains.length) t += `\nPour tout chiffre, vérifie-le par la recherche web, de préférence sur : ${SOURCES.fmDomains.join(', ')}.`;
   if(recent) t += `\n\nDéjà publié sur cette thématique (ne pas refaire) :\n${recent}`;
   if(others) t += `\n\nAutres posts prévus cette semaine (rester distinct) :\n${others}`;
@@ -767,10 +779,10 @@ function proposeAngles(id){
       if(s.cluster==='actifs' && !ASSETS.length) throw new Error("Banque d'images inaccessible : " + (ASSETS_ERR || 'aucune photo trouvée'));
       s.assetFile = pickAsset(s);
     }
-    const j = await claude(systemPrompt(), `${contextBlock(s)}
+    const j = await claude(systemPrompt(s), `${contextBlock(s)}
 
 Propose 3 angles éditoriaux nettement différents pour ce post (accroche, point de vue ou format différents). Réponds :
-{"angles":[{"angle":"l'idée du post en une phrase","pitch":"pourquoi c'est intéressant pour un décideur, en une phrase","faits":"faits vérifiés utiles à la rédaction (dates, chiffres, noms, avec leur source) ; vide si aucun"}]}`, {webSearch: useSearch(s)});
+{"angles":[{"angle":"l'idée du post en une phrase","pitch":"pourquoi c'est intéressant pour un décideur, en une phrase","faits":"faits vérifiés utiles à la rédaction (dates, chiffres, noms, avec leur source) ; vide si aucun"${s.cluster==='actualites' ? `,"date_publication":"AAAA-MM-JJ, le jour J de l'événement","date_estimee":true si la date dépend de l'observation de la lune, sinon false,"evenement":"nom de l'événement"` : ''}}]}`, {webSearch: useSearch(s)});
     if(!Array.isArray(j.angles) || !j.angles.length) throw new Error('Aucun angle proposé');
     s.angles = j.angles.slice(0,3); s.status = 'angles';
   });
@@ -779,6 +791,7 @@ function chooseAngle(id, idx){
   return run(id, async ()=>{
     const s = slotById(id);
     s.angle = s.angles[idx];
+    if(s.cluster==='actualites'){ s.pubDate = s.angle.date_publication || ''; s.pubEstimee = !!s.angle.date_estimee; }
     await writeContent(s);
     s.status = 'redige';
     await makeVisual(s);
@@ -788,7 +801,7 @@ function chooseAngle(id, idx){
 function imagePromptRule(cluster){
   const people = cluster==='recrutement' ? "montre des techniciens ou agents marocains au travail (tenue de travail sobre sans logo, gestes précis, visages naturels)"
     : cluster==='education' ? "illustre concrètement le concept expliqué (équipement, local technique, intervention, outil), des personnes peuvent apparaître si cela sert le sujet"
-    : "illustre l'événement ou le sujet avec justesse, sans cliché touristique";
+    : "évoque directement la fête ou l'événement du post tel qu'il est vécu au Maroc, avec ses symboles et son décor propres (par exemple drapeau marocain et façades pavoisées pour une fête nationale, lanternes, dattes et table de f'tour pour le Ramadan, ambiance de prière et de fête familiale pour l'Aïd), sans cliché touristique, sans visage en gros plan";
   return `prompt en anglais pour générer une photo réaliste : ${people} ; scène précise au Maroc (ville, architecture, matériaux, lumière), cadrage photographique explicite, format portrait, photorealistic, no text, no logos, no recognizable real building`;
 }
 async function ensureImagePrompt(s){
@@ -801,11 +814,11 @@ async function writeContent(s){
   s.structure = pickStructure(s);
   const st = STRUCTURES[s.structure];
   const imgField = s.assetFile ? '' : `, "imagen_prompt":"${imagePromptRule(s.cluster)}${SOURCES.visualPatterns ? ' ; inspire-toi seulement de ce qui concerne la photo elle-même (sujet, cadrage, lumière) dans ces règles, en ignorant tout ce qui touche au texte, à la typographie, aux numéros ou aux aplats de couleur : '+SOURCES.visualPatterns.replace(/\n/g,' ').replace(/"/g,"'") : ''}"`;
-  const j = await claude(systemPrompt(), `${contextBlock(s)}
+  const j = await claude(systemPrompt(s), `${contextBlock(s)}
 
 Angle retenu : ${s.angle.angle}${s.angle.faits ? `\nFaits vérifiés à utiliser (n'en invente aucun autre) : ${s.angle.faits}` : ''}
 
-Structure imposée pour ce post : ${st.label}. ${st.consigne}
+${s.cluster==='actualites' && s.pubDate ? `Le post sera publié le ${fmtDate(s.pubDate)}, jour J de l'événement : écris-le au présent de ce jour (« aujourd'hui… »), jamais « bientôt » ni « hier ».\n\n` : ''}Structure imposée pour ce post : ${st.label}. ${st.consigne}
 
 Rédige le post. Réponds :
 {"eyebrow":"surtitre court lié au sujet (nom du site, concept, chiffre clé) — jamais le nom de la thématique","titre":["ligne 1","ligne 2 facultative"],"sub":["une phrase d'appui"],"tag":"un ou deux mots","chiffre":"${s.cluster==='education' ? "un chiffre-clé très court affiché en géant (ex. ×3, 40 %, 24/7), UNIQUEMENT s'il figure dans les faits vérifiés ; sinon chaîne vide" : ''}","copy":"texte complet du post LinkedIn selon la structure imposée et les règles d'écriture, 3-4 hashtags précis à la fin"${imgField}}`);
@@ -848,7 +861,7 @@ function adjustText(id){
   const instr = document.getElementById('adjT').value.trim(); if(!instr) return;
   return run(id, async ()=>{
     const s = slotById(id);
-    const j = await claude(systemPrompt(), `Post actuel (JSON) : ${JSON.stringify(s.content)}\n\nDemande de modification : ${instr}\n\nRenvoie le post complet modifié, même structure JSON (eyebrow, titre, sub, tag, chiffre, copy).`);
+    const j = await claude(systemPrompt(slotById(id)), `Post actuel (JSON) : ${JSON.stringify(s.content)}\n\nDemande de modification : ${instr}\n\nRenvoie le post complet modifié, même structure JSON (eyebrow, titre, sub, tag, chiffre, copy).`);
     s.content = { eyebrow:j.eyebrow||s.content.eyebrow, titre:[].concat(j.titre||s.content.titre), sub:[].concat(j.sub||s.content.sub), tag:j.tag||s.content.tag, chiffre:j.chiffre??s.content.chiffre, badge:j.badge??s.content.badge, copy:j.copy||s.content.copy };
   });
 }
@@ -937,7 +950,7 @@ function editVisual(id, key, val){
 function makeCarousel(id){
   return run(id, async ()=>{
     const s = slotById(id);
-    const j = await claude(systemPrompt(), `${contextBlock(s)}
+    const j = await claude(systemPrompt(s), `${contextBlock(s)}
 
 Post LinkedIn déjà rédigé :
 ${s.content.copy}
@@ -1076,7 +1089,7 @@ function render(){
   let body = '';
   if(s.status==='vide' || s.status==='angles' && !s.content){
     if(busy[s.id]) body = spin(s.status==='angles' ? 'Rédaction du post et création du visuel…' : 'Recherche de 3 angles…');
-    else if(s.angles.length) body = `<div class="angles">${s.angles.map((a,i)=>`<button class="angle" onclick="chooseAngle('${s.id}',${i})"><b>${esc(a.angle)}</b><span>${esc(a.pitch)}</span></button>`).join('')}</div>
+    else if(s.angles.length) body = `<div class="angles">${s.angles.map((a,i)=>`<button class="angle" onclick="chooseAngle('${s.id}',${i})"><b>${esc(a.angle)}</b><span>${esc(a.pitch)}</span>${a.date_publication?`<span class="pub">À publier le ${esc(fmtDate(a.date_publication))}${a.date_estimee?' (date estimée, à confirmer)':''}</span>`:''}</button>`).join('')}</div>
       <div class="row"><button class="btn quiet" onclick="proposeAngles('${s.id}')">Proposer d'autres angles</button></div>`;
     else body = `<div class="row"><button class="btn" onclick="proposeAngles('${s.id}')">Proposer 3 angles</button></div>`;
   } else {
@@ -1109,7 +1122,7 @@ function render(){
     </div>${busy[s.id] ? spin('Mise à jour…') : ''}`;
   }
   m.innerHTML = `<div class="head"><h2>Post ${selected+1}</h2><span class="cluster">${CLUSTERS[s.cluster].label}${s.cluster==='actifs'&&s.assetFile?` — ${esc(assetName(s.assetFile))}`:''}</span></div>
-    <div class="steps">${steps}</div>${err}${body}`;
+    <div class="steps">${steps}</div>${s.cluster==='actualites' && s.pubDate ? `<div class="pubdate">📅 À publier le ${esc(fmtDate(s.pubDate))}, jour J de l'événement${s.pubEstimee?' : date estimée (fête lunaire), à confirmer la veille':''}</div>` : ''}${err}${body}`;
 }
 
 // ================================================================ démarrage
